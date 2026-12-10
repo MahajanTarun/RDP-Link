@@ -257,6 +257,28 @@ func (a *Agent) SetDisplay(index int) bool {
 	return true
 }
 
+// toDesktopCoordinates moves a pointer event from the picture the guest sees
+// (the captured monitor, starting at 0,0) to the host's virtual desktop.
+// Without it, input always landed on the primary monitor after the guest
+// switched to another one.
+func (a *Agent) toDesktopCoordinates(ev map[string]any) {
+	index := a.CurrentDisplay()
+	if index <= 0 || index >= displayCount() {
+		return
+	}
+	shiftPointer(ev, index)
+}
+
+func shiftPointer(ev map[string]any, index int) {
+	ox, oy := displayOrigin(index)
+	if x, ok := ev["x"].(float64); ok {
+		ev["x"] = x + float64(ox)
+	}
+	if y, ok := ev["y"].(float64); ok {
+		ev["y"] = y + float64(oy)
+	}
+}
+
 // CurrentDisplay returns the monitor index currently captured.
 func (a *Agent) CurrentDisplay() int {
 	a.dispMu.RLock()
@@ -701,6 +723,7 @@ func (a *Agent) Serve() error {
 			http.Error(w, "bad request", http.StatusBadRequest)
 			return
 		}
+		a.toDesktopCoordinates(ev)
 		if err := input.Inject(ev); err != nil {
 			if errors.Is(err, input.ErrPermissionDenied) {
 				http.Error(w,

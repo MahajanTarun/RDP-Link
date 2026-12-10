@@ -58,6 +58,12 @@ type request struct {
 	Body    string            `json:"body"`
 	Stream  bool              `json:"stream,omitempty"`
 	Cancel  bool              `json:"cancel,omitempty"`
+	// WS opens a WebSocket to the local agent; Type "wsdata" then carries
+	// guest messages for it (see rendezvous/tunnel.go).
+	WS     bool   `json:"ws,omitempty"`
+	Type   string `json:"type,omitempty"`
+	Data   string `json:"data,omitempty"`
+	Binary bool   `json:"binary,omitempty"`
 }
 
 type reply struct {
@@ -68,6 +74,7 @@ type reply struct {
 	Body    string            `json:"body"`
 	Data    string            `json:"data,omitempty"`
 	Error   string            `json:"error,omitempty"`
+	Binary  bool              `json:"binary,omitempty"`
 }
 
 // Run connects and reconnects until the process exits or Done is closed.
@@ -235,6 +242,8 @@ func (c *Client) connectOnce() error {
 		}
 		streamMu.Unlock()
 	}()
+	// WebSockets to the local agent that guests opened through the relay.
+	sockets := map[string]*localSocket{}
 
 	for {
 		_, data, err := conn.ReadMessage()
@@ -244,6 +253,15 @@ func (c *Client) connectOnce() error {
 		}
 		var req request
 		if json.Unmarshal(data, &req) != nil || req.ID == "" {
+			continue
+		}
+		if req.Type == "wsdata" {
+			streamMu.Lock()
+			socket := sockets[req.ID]
+			streamMu.Unlock()
+			if socket != nil {
+				socket.write(req)
+			}
 			continue
 		}
 		if req.Cancel {
@@ -268,7 +286,11 @@ func (c *Client) connectOnce() error {
 		select {
 		case sem <- struct{}{}:
 		default:
-			if req.Stream {
+			if req.WS {
+				send(reply{ID: req.ID, Status: http.StatusTooManyRequests,
+					Headers: map[string]string{"Content-Type": "text/plain"},
+					Body:    base64.StdEncoding.EncodeToString([]byte("relay is busy"))})
+			} else if req.Stream {
 				send(reply{Type: "stream", ID: req.ID, Status: http.StatusTooManyRequests,
 					Headers: map[string]string{"Content-Type": "text/plain"}})
 				send(reply{Type: "end", ID: req.ID})
@@ -277,6 +299,29 @@ func (c *Client) connectOnce() error {
 					Headers: map[string]string{"Content-Type": "text/plain"},
 					Body:    base64.StdEncoding.EncodeToString([]byte("relay is busy"))})
 			}
+			continue
+		}
+		if req.WS {
+			ctx, cancel := context.WithCancel(context.Background())
+			streamMu.Lock()
+			streams[req.ID] = cancel
+			streamMu.Unlock()
+			go func(req request) {
+				defer func() { <-sem }()
+				c.webSocket(ctx, req, send, func(socket *localSocket) {
+					streamMu.Lock()
+					if socket == nil {
+						delete(sockets, req.ID)
+					} else {
+						sockets[req.ID] = socket
+					}
+					streamMu.Unlock()
+				})
+				streamMu.Lock()
+				delete(streams, req.ID)
+				streamMu.Unlock()
+				cancel()
+			}(req)
 			continue
 		}
 		if req.Stream {
@@ -453,3 +498,92 @@ func (c *Client) localClient(timeout time.Duration) *http.Client {
 
 // maxTunnelRequests is how many forwarded requests one host serves at once.
 const maxTunnelRequests = 32
+
+// localSocket is a guest's WebSocket to the agent in this process.
+type localSocket struct {
+	conn *websocket.Conn
+	mu   sync.Mutex
+}
+
+// write forwards one guest message. The agent is local, so a write that
+// cannot finish quickly means it is gone: close instead of stalling the
+// tunnel reader.
+func (l *localSocket) write(req request) {
+	data, err := base64.StdEncoding.DecodeString(req.Data)
+	if err != nil {
+		return
+	}
+	kind := websocket.TextMessage
+	if req.Binary {
+		kind = websocket.BinaryMessage
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	_ = l.conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
+	if l.conn.WriteMessage(kind, data) != nil {
+		_ = l.conn.Close()
+	}
+}
+
+// webSocket opens the WebSocket a guest asked for on the local agent and
+// relays the agent's messages back. attach registers the socket for guest
+// messages; attach(nil) removes it.
+func (c *Client) webSocket(ctx context.Context, req request, send func(reply), attach func(*localSocket)) {
+	refuse := func(status int, text string) {
+		send(reply{ID: req.ID, Status: status,
+			Headers: map[string]string{"Content-Type": "text/plain"},
+			Body:    base64.StdEncoding.EncodeToString([]byte(text))})
+	}
+	target, err := c.localURL(req)
+	if err != nil {
+		refuse(http.StatusBadGateway, err.Error())
+		return
+	}
+	target = "ws" + strings.TrimPrefix(target, "http") // http→ws, https→wss
+	header := http.Header{}
+	c.applyHeaders(header, req.Headers)
+	dialer := websocket.Dialer{HandshakeTimeout: 10 * time.Second}
+	if c.LocalTLS {
+		// #nosec G402 -- loopback connection to our own listener.
+		dialer.TLSClientConfig = &tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS12}
+	}
+	conn, resp, err := dialer.DialContext(ctx, target, header)
+	if err != nil {
+		// The agent said no (not signed in, feature off…): pass its answer on.
+		if resp != nil {
+			text, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+			resp.Body.Close()
+			refuse(resp.StatusCode, string(text))
+			return
+		}
+		refuse(http.StatusBadGateway, "the host could not open the connection")
+		return
+	}
+	defer conn.Close()
+	conn.SetReadLimit(1 << 20)
+	attach(&localSocket{conn: conn})
+	defer attach(nil)
+	stop := make(chan struct{})
+	defer close(stop)
+	go func() {
+		select {
+		case <-ctx.Done(): // the guest left or the tunnel dropped
+			_ = conn.Close()
+		case <-stop:
+		}
+	}()
+	send(reply{Type: "wsopen", ID: req.ID})
+	for {
+		kind, data, err := conn.ReadMessage()
+		if err != nil {
+			break
+		}
+		if kind != websocket.TextMessage && kind != websocket.BinaryMessage {
+			continue
+		}
+		send(reply{Type: "wsdata", ID: req.ID,
+			Data:   base64.StdEncoding.EncodeToString(data),
+			Binary: kind == websocket.BinaryMessage})
+	}
+	send(reply{Type: "end", ID: req.ID})
+}

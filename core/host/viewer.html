@@ -554,6 +554,13 @@
         });
         return res.ok;
       }
+      // No challenge was offered. The password itself is only sent where
+      // nobody else can read it: over TLS or to this machine. On a plain
+      // link anything on the path could fail the challenge to collect it.
+      const host = location.hostname;
+      const privateLink = location.protocol === 'https:' ||
+        host === 'localhost' || host === '[::1]' || host.startsWith('127.');
+      if (!privateLink) return false;
       const res = await fetch('session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

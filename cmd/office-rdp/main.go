@@ -305,7 +305,10 @@ func main() {
 				case <-time.After(2 * time.Second):
 				}
 				resp, err := peerauth.Send(rendezvousClient, http.MethodGet,
-					*rendezvous+"/policy?peerId="+id.Formatted(), nil, id.PrivateKey, "")
+					// The formatted ID contains spaces, which do not belong in
+					// a URL: the request used to fail before it was sent.
+					strings.TrimRight(*rendezvous, "/")+"/policy?peerId="+peerauth.PeerID(id.PublicKey),
+					nil, id.PrivateKey, "")
 				if err != nil || resp.StatusCode != 200 {
 					if resp != nil {
 						resp.Body.Close()
@@ -315,9 +318,11 @@ func main() {
 				var pol map[string]any
 				json.NewDecoder(resp.Body).Decode(&pol)
 				resp.Body.Close()
-				if v, ok := pol["readOnly"].(bool); ok {
-					ag.SetReadOnly(v)
-					fmt.Println("Policy applied: readOnly =", v)
+				// A relay policy may only tighten the host: it never turns a
+				// local --read-only off.
+				if v, ok := pol["readOnly"].(bool); ok && v {
+					ag.SetReadOnly(true)
+					fmt.Println("Policy applied: readOnly = true")
 				}
 			}()
 		}
