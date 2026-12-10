@@ -88,5 +88,11 @@ cp "$ROOT/THIRD_PARTY_NOTICES.md" "$DIST/THIRD_PARTY_NOTICES.md"
 cd "$DIST"
 # COPYFILE_DISABLE keeps macOS from adding ._* AppleDouble files.
 find . -name '._*' -delete
-COPYFILE_DISABLE=1 tar czf "$DIST/rdplink-linux.tar.gz" rdp-link bin LICENSE THIRD_PARTY_NOTICES.md
+# --no-xattrs and --no-mac-metadata keep macOS attributes (provenance,
+# quarantine) out of the archive; GNU tar on Linux warns about each one.
+TAR_FLAGS=()
+if tar --version 2>/dev/null | grep -q bsdtar; then
+  TAR_FLAGS=(--no-xattrs --no-mac-metadata)
+fi
+COPYFILE_DISABLE=1 tar ${TAR_FLAGS[@]+"${TAR_FLAGS[@]}"} -czf "$DIST/rdplink-linux.tar.gz" rdp-link bin LICENSE THIRD_PARTY_NOTICES.md
 echo "Built: $DIST/rdplink-linux.tar.gz"
