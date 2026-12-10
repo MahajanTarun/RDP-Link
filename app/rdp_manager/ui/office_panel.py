@@ -112,6 +112,7 @@ class OfficePanel(ttk.Frame):
         self.status_callback = status_callback or (lambda *a, **k: None)
         self.config_data = _load_config()
         self.host_proc = None
+        self._starting = False   # pre-flight checks for sharing are running
         legacy_password = self.config_data.pop("password", None)
         password_file = os.path.join(CONFIG_DIR, "host-password")
         try:
@@ -374,12 +375,37 @@ class OfficePanel(ttk.Frame):
             "rendezvous": self.rendezvous.get().strip(),
         })
         _save_config(self.config_data)
-        leftovers = hostproc.find_leftovers(self._own_pid())
-        if leftovers and not self._offer_stop_leftovers(leftovers):
-            return
-        if self._screen_access(binp, "--check-screen") == "missing":
-            self._fail("Screen Recording is off, so others would see a blank screen.")
-            self._set_buttons("blocked")
+        if self._starting:
+            return                       # a second click while checks run
+        self._starting = True
+        self._set_state("Checking…", "#fAAD14")
+        own_pid = self._own_pid()
+
+        # The process scan and the screen-permission check each start a
+        # helper and can take seconds, so they run off the Tk thread. The
+        # window stays responsive and the launch continues in the callbacks.
+        def after_scan(leftovers, error):
+            if error is None and leftovers and \
+                    not self._offer_stop_leftovers(leftovers):
+                self._starting = False
+                self._set_state("Not sharing", "#8c8c8c")
+                return
+            run_async(self, lambda: self._screen_access(binp, "--check-screen"),
+                      after_screen)
+
+        def after_screen(access, error):
+            self._starting = False
+            if error is None and access == "missing":
+                self._fail("Screen Recording is off, so others would see a blank screen.")
+                self._set_buttons("blocked")
+                return
+            self._launch_host(binp, password, port)
+
+        run_async(self, lambda: hostproc.find_leftovers(own_pid), after_scan)
+
+    def _launch_host(self, binp, password, port):
+        """Start the agent once the pre-flight checks have passed."""
+        if self.host_proc is not None and self.host_proc.poll() is None:
             return
         # The password goes into a 0600 file instead of the command line, so
         # it does not show up in the process list.
