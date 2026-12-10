@@ -1,0 +1,1530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>RDP Link — Viewer</title>
+<style>
+  /* Ant Design 5 light palette + Tailwind-style spacing utilities. */
+  :root {
+    color-scheme: light;
+    --primary: #1677ff;
+    --primary-hover: #4096ff;
+    --primary-active: #0958d9;
+    --primary-bg: #e6f4ff;
+    --bg-layout: #f5f5f5;
+    --bg-container: #ffffff;
+    --text: rgba(0, 0, 0, 0.88);
+    --text-secondary: rgba(0, 0, 0, 0.65);
+    --text-tertiary: rgba(0, 0, 0, 0.45);
+    --border: #d9d9d9;
+    --border-secondary: #f0f0f0;
+    --fill-secondary: rgba(0, 0, 0, 0.06);
+    --success: #52c41a;
+    --success-text: #389e0d;
+    --success-bg: #f6ffed;
+    --success-border: #b7eb8f;
+    --warning-text: #d48806;
+    --warning-bg: #fffbe6;
+    --warning-border: #ffe58f;
+    --error: #ff4d4f;
+    --error-text: #cf1322;
+    --error-bg: #fff2f0;
+    --error-border: #ffccc7;
+    --radius: 6px;
+    --radius-lg: 8px;
+    --shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.03), 0 1px 6px -1px rgba(0, 0, 0, 0.02),
+              0 2px 4px 0 rgba(0, 0, 0, 0.02);
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+            "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  }
+  [data-theme="dark"] {
+    color-scheme: dark;
+    --bg-layout: #141414;
+    --bg-container: #1f1f1f;
+    --text: rgba(255, 255, 255, 0.88);
+    --text-secondary: rgba(255, 255, 255, 0.65);
+    --text-tertiary: rgba(255, 255, 255, 0.45);
+    --border: #424242;
+    --border-secondary: #303030;
+    --fill-secondary: rgba(255, 255, 255, 0.08);
+    --success-bg: #162312;
+    --success-border: #274916;
+    --warning-bg: #2b2111;
+    --warning-border: #594214;
+    --error-bg: #2a1215;
+    --error-border: #58181c;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; background: var(--bg-layout); color: var(--text);
+    font-family: var(--font); font-size: 14px; line-height: 1.5715;
+    -webkit-font-smoothing: antialiased;
+  }
+  #app { display: flex; flex-direction: column; height: 100%; }
+
+  header {
+    display: flex; align-items: center; gap: 10px; padding: 0 16px; height: 56px;
+    background: var(--bg-container); border-bottom: 1px solid var(--border-secondary);
+    flex-wrap: nowrap; flex-shrink: 0; min-width: 0;
+  }
+  header > * { flex-shrink: 0; }
+  header #status { flex-shrink: 1; min-width: 0; overflow: hidden;
+                   text-overflow: ellipsis; }
+  header .brand { display: flex; align-items: center; gap: 8px;
+                  font-weight: 600; font-size: 16px; letter-spacing: 0; }
+  header .brand .mark { width: 26px; height: 26px; border-radius: 6px;
+                        object-fit: contain; background: #fff; }
+  header .brand .name span { color: var(--primary); }
+  #status {
+    font-size: 13px; color: var(--text-secondary); padding: 1px 8px;
+    border: 1px solid var(--border-secondary); border-radius: 4px;
+    background: #fafafa; white-space: nowrap;
+  }
+  #status.live { color: var(--success-text); background: var(--success-bg);
+                 border-color: var(--success-border); }
+  #status.warn { color: var(--warning-text); background: var(--warning-bg);
+                 border-color: var(--warning-border); }
+  #status.error { color: var(--error-text); background: var(--error-bg);
+                  border-color: var(--error-border); }
+  .spacer { flex: 1; }
+
+  button {
+    height: 32px; padding: 0 15px; font-size: 14px; font-family: var(--font);
+    color: var(--text); background: var(--bg-container); border: 1px solid var(--border);
+    border-radius: var(--radius); cursor: pointer; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.02);
+    transition: color .2s, border-color .2s, background .2s, box-shadow .2s;
+    white-space: nowrap;
+  }
+  button:hover { color: var(--primary-hover); border-color: var(--primary-hover); }
+  button:active { color: var(--primary-active); border-color: var(--primary-active); }
+  button.primary { color: #fff; background: var(--primary); border-color: var(--primary);
+                   box-shadow: 0 2px 0 rgba(5, 145, 255, 0.1); }
+  button.primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+  button.primary:active { background: var(--primary-active); border-color: var(--primary-active); }
+  button:disabled { color: var(--text-tertiary); background: rgba(0, 0, 0, 0.04);
+                    border-color: var(--border); box-shadow: none; cursor: not-allowed; }
+
+  #stage {
+    position: relative; flex: 1; overflow: auto; background: #f0f0f0;
+    touch-action: none; padding: 12px;
+  }
+  #stage.fill { overflow: hidden; }
+  #center {
+    min-width: 100%; min-height: 100%;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #frame {
+    display: block; image-rendering: auto; cursor: crosshair; touch-action: none;
+    border-radius: 2px; background: #000;
+    box-shadow: 0 6px 16px 0 rgba(0, 0, 0, 0.12), 0 3px 6px -4px rgba(0, 0, 0, 0.12);
+  }
+
+  #overlay { position: absolute; inset: 0; display: flex; align-items: center;
+             justify-content: center; background: rgba(0, 0, 0, 0.45);
+             backdrop-filter: blur(2px); }
+  #overlay.hidden { display: none; }
+  .card {
+    width: min(92vw, 400px); background: var(--bg-container);
+    border-radius: var(--radius-lg); padding: 24px;
+    box-shadow: 0 6px 16px 0 rgba(0, 0, 0, 0.08), 0 3px 6px -4px rgba(0, 0, 0, 0.12),
+                0 9px 28px 8px rgba(0, 0, 0, 0.05);
+    border: 1px solid var(--border-secondary);
+  }
+  .card h1 { font-size: 18px; line-height: 1.4; margin: 0 0 6px; font-weight: 600; }
+  .card p { font-size: 14px; color: var(--text-secondary); margin: 0 0 18px; line-height: 1.5715; }
+  .card label { display: block; font-size: 14px; color: var(--text); margin: 0 0 6px; }
+  .card input {
+    width: 100%; height: 40px; padding: 4px 11px; border-radius: var(--radius);
+    border: 1px solid var(--border); background: var(--bg-container); color: var(--text);
+    font-size: 16px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    transition: border-color .2s, box-shadow .2s;
+  }
+  .card input:hover { border-color: var(--primary-hover); }
+  .card input:focus { outline: none; border-color: var(--primary);
+                      box-shadow: 0 0 0 2px rgba(5, 145, 255, 0.1); }
+  .code { position: relative; }
+  .cells { display: flex; gap: 3px; height: 44px; }
+  .cells i { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center;
+    border: 1px solid var(--border); border-radius: 5px; background: var(--bg-container);
+    color: var(--text); font: 600 18px ui-monospace, Menlo, monospace; }
+  .cells i:nth-child(5), .cells i:nth-child(9) { margin-left: 7px; }
+  .code:focus-within .cells i.on { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+  .code input { position: absolute; inset: 0; height: 100%; opacity: 0; }
+  .code.plain .cells { display: none; }
+  .code.plain input { position: static; height: 40px; opacity: 1; }
+  .card .link { border: 0; background: none; box-shadow: none; color: var(--primary);
+    padding: 8px 0; height: auto; min-height: 36px; font-size: 13px; }
+  .card .actions { display: flex; gap: 8px; margin-top: 20px; }
+  .card .actions button { flex: 1; height: 40px; }
+  .err { color: var(--error-text); font-size: 13px; min-height: 20px; margin-top: 8px; }
+
+  /* Device drawer */
+  #devices {
+    position: fixed; top: 0; right: 0; bottom: 0; width: min(92vw, 360px);
+    background: var(--bg-container); border-left: 1px solid var(--border-secondary);
+    box-shadow: -6px 0 16px rgba(0, 0, 0, 0.08); z-index: 30; padding: 16px;
+    overflow-y: auto; display: none;
+  }
+  #devices.open { display: block; }
+  #devices h2 { font-size: 16px; margin: 0 0 4px; }
+  #devices .close { position: absolute; top: 10px; right: 10px; }
+  #devices section { border-top: 1px solid var(--border-secondary); padding: 14px 0; }
+  #devices section:first-of-type { border-top: 0; }
+  #devices h3 { font-size: 14px; margin: 0 0 8px; }
+  #devices p { font-size: 12px; color: var(--text-secondary); margin: 0 0 8px; }
+  #devices .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  #devices .muted { color: var(--text-tertiary); font-size: 12px; }
+  #serialOut {
+    width: 100%; height: 110px; resize: vertical; font-family: ui-monospace, monospace;
+    font-size: 12px; border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 6px; background: #fafafa; color: var(--text);
+  }
+  #serialIn { flex: 1; }
+  #cameraImg { width: 100%; border-radius: var(--radius); border: 1px solid var(--border-secondary); }
+  #cameraImg[hidden] { display: none; }
+
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  .seg button { height: 28px; padding: 0 10px; font-size: 12px; border: 0; border-right: 1px solid var(--border); background: var(--bg-container); color: var(--text); cursor: pointer; }
+  .seg button:last-child { border-right: 0; }
+  .seg button.active { background: var(--primary); color: #fff; }
+  #zoomSlider { width: 120px; accent-color: var(--primary); }
+  #zoomVal { font-size: 12px; color: var(--text-secondary); }
+  #toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+    background: var(--bg-container); color: var(--text); border: 1px solid var(--border-secondary);
+    padding: 9px 16px; border-radius: var(--radius); font-size: 14px;
+    box-shadow: 0 6px 16px 0 rgba(0, 0, 0, 0.08), 0 3px 6px -4px rgba(0, 0, 0, 0.12);
+    opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 20;
+  }
+  #toast.show { opacity: 1; }
+
+  #display, #zoom {
+    height: 32px; padding: 0 8px; font-size: 14px; font-family: var(--font);
+    color: var(--text); background: var(--bg-container); border: 1px solid var(--border);
+    border-radius: var(--radius); cursor: pointer;
+  }
+  #display:hover, #zoom:hover { border-color: var(--primary-hover); }
+  #display:focus, #zoom:focus { outline: none; border-color: var(--primary);
+                box-shadow: 0 0 0 2px rgba(5, 145, 255, 0.1); }
+  #display[hidden] { display: none; }
+
+  #keys { display: flex; gap: 8px; padding: 8px 12px; background: var(--bg-container);
+          border-top: 1px solid var(--border-secondary); overflow-x: auto;
+          flex-shrink: 0; }
+  #keys button { height: 28px; padding: 0 10px; font-size: 13px; flex-shrink: 0; }
+  [hidden] { display: none !important; }
+  body.off #btnKeys, body.off #btnMore, body.off #btnDisc { display: none; }
+  #app { padding: env(safe-area-inset-top) env(safe-area-inset-right)
+                  env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  html, body { overflow: hidden; }
+  #app { height: 100dvh; }
+  #stage { min-height: 0; overscroll-behavior: none; }
+  #moreMenu {
+    position: fixed; right: max(12px, env(safe-area-inset-right)); top: 60px; z-index: 25;
+    width: min(92vw, 290px); max-height: calc(100dvh - 72px); overflow-y: auto;
+    display: flex; flex-direction: column; gap: 8px; padding: 12px;
+    background: var(--bg-container); border: 1px solid var(--border-secondary);
+    border-radius: var(--radius-lg); box-shadow: 0 6px 16px rgba(0, 0, 0, .16);
+  }
+  #moreMenu > button, #moreMenu select { width: 100%; height: 40px; text-align: left; }
+  #moreMenu select { color: var(--text); background: var(--bg-container);
+    border: 1px solid var(--border); border-radius: var(--radius); font-size: 14px; }
+  .mrow { display: flex; align-items: center; gap: 10px; }
+  .mrow > span:first-child { min-width: 48px; color: var(--text-secondary); }
+  .mrow .seg { flex: 1; } .mrow .seg button { flex: 1; height: 40px; }
+  #zoomSlider { flex: 1; width: auto; min-width: 0; }
+  #notice { padding: 8px 16px; background: var(--warning-bg); color: var(--text);
+    border-bottom: 1px solid var(--warning-border); font-size: 13px; flex-shrink: 0; }
+  #cursor { position: fixed; width: 18px; height: 18px; margin: -9px 0 0 -9px; z-index: 5;
+    border: 2px solid #fff; border-radius: 50%; background: rgba(22, 119, 255, .65);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, .5); pointer-events: none; }
+  #kbd { position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0;
+    padding: 0; border: 0; font-size: 16px; resize: none; }
+  @media (max-width: 760px), (max-height: 500px) {
+    header { height: 48px; min-height: 48px; padding: 0 10px; flex-wrap: nowrap; }
+    header .brand .name { display: none; }
+    header button { height: 40px; padding: 0 9px; }
+    header #status { font-size: 12px; padding: 0 6px; }
+    header #status { flex-shrink: 1; }
+    #moreMenu { top: 52px; }
+    #stage { padding: 0; }
+    #keys button { height: 40px; min-width: 44px; }
+    header { gap: 8px; }
+  }
+</style>
+</head>
+<body class="off">
+<div id="app">
+  <header>
+    <div class="brand"><img class="mark" src="logo.png" alt="" /><span class="name">RDP <span>Link</span></span></div>
+    <div id="status">Not connected</div>
+    <div class="spacer"></div>
+    <button id="btnKeys" title="Type on the remote device">Keyboard</button>
+    <button id="btnMore" aria-haspopup="true" aria-expanded="false" aria-controls="moreMenu">More</button>
+    <button id="btnDisc" disabled>Disconnect</button>
+  </header>
+
+  <div id="moreMenu" hidden>
+    <label class="mrow" id="touchRow"><span>Touch</span>
+      <select id="touchMode"><option value="pointer">Move the cursor</option><option value="direct">Tap the screen</option></select></label>
+    <select id="display" title="Host display" aria-label="Host display" hidden></select>
+    <div class="mrow"><span>Size</span><div class="seg" id="zoomSeg" role="group" aria-label="Scale mode">
+      <button type="button" data-zoomseg="fit" class="active">Fit</button>
+      <button type="button" data-zoomseg="fill">Fill</button>
+      <button type="button" data-zoomseg="actual">1:1</button></div></div>
+    <div class="mrow"><span>Zoom</span><input id="zoomSlider" type="range" min="50" max="150" step="25" value="100" aria-label="Zoom percentage" /><span id="zoomVal">100%</span></div>
+    <button id="btnClip">Copy from remote</button>
+    <button id="btnDevices">Devices and files</button>
+    <button id="btnFull">Full screen</button>
+    <button id="btnSettings">Settings</button>
+  </div>
+  <div id="notice" role="status" hidden></div>
+  <div id="stage">
+    <div id="center"><img id="frame" alt="Remote screen" draggable="false" /></div>
+    <div id="cursor" hidden></div>
+    <textarea id="kbd" aria-label="Type on the remote device" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
+    <div id="overlay">
+      <div class="card">
+        <h1>Connect to this device</h1>
+        <p>Enter the password shown on the device you are connecting to.</p>
+        <label for="pw">Access password</label>
+        <div class="code" id="code">
+          <div class="cells" id="cells" aria-hidden="true"></div>
+          <input id="pw" type="text" inputmode="text" autocomplete="off" autocapitalize="characters"
+                 autocorrect="off" spellcheck="false" aria-label="Access password, 12 characters" />
+        </div>
+        <button type="button" class="link" id="pwOther">Use a different password</button>
+        <div class="err" id="err"></div>
+        <div class="actions">
+          <button class="primary" id="btnConnect">Connect</button>
+          <button id="btnForget">Forget</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <aside id="devices" aria-label="Devices">
+    <button class="close" id="devClose" title="Close">✕</button>
+    <h2>Devices</h2>
+    <p id="devHint">Turn features on where the screen is shared, using --audio-input, --camera-device, --serial and --forward.</p>
+    <nav class="devtabs" aria-label="Device sections" style="display:flex;gap:4px;flex-wrap:wrap;margin:8px 0 4px">
+      <button class="devtab active" data-devtab="audio">Audio</button>
+      <button class="devtab" data-devtab="camera">Camera</button>
+      <button class="devtab" data-devtab="serial">Serial</button>
+      <button class="devtab" data-devtab="ports">Ports</button>
+      <button class="devtab" data-devtab="usb">USB</button>
+      <button class="devtab" data-devtab="files">Files</button>
+      <button class="devtab" data-devtab="clip">Clipboard</button>
+    </nav>
+    <section id="secAudio" hidden>
+      <h3>Speaker</h3>
+      <div class="row">
+        <button id="audioPlay">Play</button>
+        <button id="audioStop">Stop</button>
+      </div>
+      <p class="muted" id="audioState">Stopped</p>
+    </section>
+
+    <section id="secMic" hidden>
+      <h3>Microphone</h3>
+      <div class="row">
+        <button id="micStart">Start</button>
+        <button id="micStop">Stop</button>
+      </div>
+      <p class="muted" id="micState">Stopped. Requires HTTPS or localhost.</p>
+    </section>
+
+    <section id="secCamera" hidden>
+      <h3>Remote camera</h3>
+      <img id="cameraImg" alt="Host camera" hidden />
+      <div class="row">
+        <button id="cameraStart">Start</button>
+        <button id="cameraStop">Stop</button>
+      </div>
+      <p class="muted" id="cameraState">Stopped</p>
+      <h3 style="margin-top:14px">Share this device's camera</h3>
+      <div class="row">
+        <button id="shareCamStart">Share</button>
+        <button id="shareCamStop">Stop</button>
+      </div>
+      <p class="muted" id="shareCamState">Stopped. Needs a virtual camera on the remote device.</p>
+    </section>
+
+    <section id="secSerial" hidden>
+      <h3>Serial</h3>
+      <div class="row">
+        <button id="serialConnect">Connect</button>
+        <button id="serialDisconnect">Disconnect</button>
+      </div>
+      <p class="muted" id="serialState">Disconnected</p>
+      <textarea id="serialOut" readonly placeholder="serial output"></textarea>
+      <div class="row" style="margin-top:8px">
+        <input id="serialIn" placeholder="type and press Enter" />
+      </div>
+    </section>
+
+    <section id="secUsb" hidden>
+      <h3>USB devices</h3>
+      <div id="usbList" class="muted">Loading…</div>
+      <p class="muted">Bind shares a remote USB device over USB/IP. Your device
+        attaches it with usbip (Linux), usbip-win2 (Windows) or VirtualHere
+        (macOS). Binding detaches it from the remote device until you unbind.</p>
+    </section>
+
+    <section id="secPorts" hidden>
+      <h3>Ports</h3>
+      <div class="row" id="portLinks"></div>
+      <p class="muted">Only ports allow-listed with --forward are reachable.</p>
+    </section>
+
+    <section id="secClipboard">
+      <h3>Clipboard</h3>
+      <div class="row">
+        <button id="clipGet">Copy from remote</button>
+        <button id="clipSend">Send to remote</button>
+      </div>
+      <p class="muted" id="clipState">Two-way clipboard. Pasting into the page
+        also sends the text to the host.</p>
+    </section>
+
+    <section id="secFiles">
+      <h3>Files</h3>
+      <div class="row">
+        <input id="fileInput" type="file" hidden />
+        <button id="fileUpload">Upload…</button>
+        <button id="fileRefresh">Refresh</button>
+      </div>
+      <div id="fileList" class="muted">No files yet.</div>
+      <p class="muted">Files are exchanged through the remote device's shared inbox.</p>
+    </section>
+  </aside>
+
+  <div id="keys" hidden>
+    <button data-key="escape">Esc</button>
+    <button data-key="tab">Tab</button>
+    <button data-key="enter">Enter</button>
+    <button data-key="backspace">Backspace</button>
+    <button data-key="delete">Del</button>
+    <button data-key="up">↑</button>
+    <button data-key="down">↓</button>
+    <button data-key="left">←</button>
+    <button data-key="right">→</button>
+    <button data-key="home">Home</button>
+    <button data-key="end">End</button>
+    <button id="btnType">Type text…</button>
+  </div>
+</div>
+<div id="settingsPop" style="position:fixed;top:64px;right:16px;width:280px;background:var(--bg-container);border:1px solid var(--border-secondary);border-radius:8px;box-shadow:0 6px 16px rgba(0,0,0,.12);padding:16px;display:none;z-index:40;">
+  <h3 style="margin:0 0 12px;font-size:14px;font-weight:600">Viewer settings</h3>
+  <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border-secondary)">
+    <span style="font-size:13px">Dark mode</span>
+    <button id="themeToggleViewer" style="height:28px;padding:0 10px;font-size:12px">Toggle</button>
+  </div>
+  <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border-secondary)">
+    <span style="font-size:13px">Quality</span>
+    <select id="qualitySel" style="height:28px;padding:0 8px;font-size:12px;border:1px solid var(--border);border-radius:6px;background:var(--bg-container);color:var(--text)">
+      <option>Auto</option><option>High</option><option>Medium</option><option>Low</option>
+    </select>
+  </div>
+  <div style="margin-top:12px">
+    <button id="settingsClose" style="height:28px;padding:0 10px;font-size:12px">Close</button>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const frame = $('frame'), stage = $('stage'), overlay = $('overlay');
+  const statusEl = $('status'), errEl = $('err'), toastEl = $('toast');
+  const pwInput = $('pw');
+
+  const STORE_KEY = 'officerdp.password';
+  // A launcher can pass the password in the URL fragment; it never reaches
+  // the host's logs or referrer because fragments stay in the browser.
+  const hashParams = new URLSearchParams(location.hash.slice(1));
+  // The password lives in memory only until it has been exchanged for a
+  // session; it is never stored. Older versions kept it in sessionStorage.
+  let password = hashParams.get('pw') || '';
+  try { sessionStorage.removeItem(STORE_KEY); } catch (e) { /* storage disabled */ }
+  if (hashParams.get('pw')) {
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+  let connected = false;
+  // Tracks whether a session was ever established, so the first screen does
+  // not accuse the visitor of a wrong password.
+  let everConnected = false;
+  const SCALE_KEY = 'officerdp.scale:' + location.origin + location.pathname;
+  let zoomMode = localStorage.getItem(SCALE_KEY) || 'fit';
+  let lastUrl = null;
+  let etag = '';
+  let frameTimes = [], lastFrameAt = 0;
+  let frameW = 0, frameH = 0;
+
+  const toast = (msg) => {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => toastEl.classList.remove('show'), 1800);
+  };
+
+  // Requests are authenticated by the HttpOnly session cookie alone. The
+  // password is not attached to them: it would cross the network on every
+  // frame poll.
+  const authHeaders = () => ({});
+
+  // HMAC-SHA256 in plain JavaScript. crypto.subtle only exists on HTTPS and
+  // localhost, and a LAN host is usually reached over plain HTTP - which is
+  // exactly where the password must not be sent.
+  const sha256 = (bytes) => {
+    const K = [], H = [];
+    for (let n = 2, i = 0; i < 64; n++) {
+      let prime = true;
+      for (let d = 2; d * d <= n; d++) if (n % d === 0) { prime = false; break; }
+      if (!prime) continue;
+      if (i < 8) H[i] = (Math.sqrt(n) % 1) * 4294967296 | 0;
+      K[i++] = (Math.cbrt(n) % 1) * 4294967296 | 0;
+    }
+    const len = bytes.length, total = ((len + 9 + 63) >> 6) << 6;
+    const msg = new Uint8Array(total);
+    msg.set(bytes); msg[len] = 0x80;
+    const view = new DataView(msg.buffer);
+    view.setUint32(total - 8, Math.floor(len / 536870912));
+    view.setUint32(total - 4, (len << 3) >>> 0);
+    const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+    const w = new Int32Array(64);
+    for (let off = 0; off < total; off += 64) {
+      for (let i = 0; i < 16; i++) w[i] = view.getInt32(off + i * 4);
+      for (let i = 16; i < 64; i++) {
+        const a = w[i - 15], b = w[i - 2];
+        w[i] = (w[i - 16] + (rotr(a, 7) ^ rotr(a, 18) ^ (a >>> 3)) +
+                w[i - 7] + (rotr(b, 17) ^ rotr(b, 19) ^ (b >>> 10))) | 0;
+      }
+      let [a, b, c, d, e, f, g, h] = H;
+      for (let i = 0; i < 64; i++) {
+        const t1 = (h + (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) +
+                    ((e & f) ^ (~e & g)) + K[i] + w[i]) | 0;
+        const t2 = ((rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) +
+                    ((a & b) ^ (a & c) ^ (b & c))) | 0;
+        h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+      }
+      H[0] = (H[0] + a) | 0; H[1] = (H[1] + b) | 0; H[2] = (H[2] + c) | 0; H[3] = (H[3] + d) | 0;
+      H[4] = (H[4] + e) | 0; H[5] = (H[5] + f) | 0; H[6] = (H[6] + g) | 0; H[7] = (H[7] + h) | 0;
+    }
+    const out = new Uint8Array(32), ov = new DataView(out.buffer);
+    H.forEach((v, i) => ov.setInt32(i * 4, v));
+    return out;
+  };
+  const hmacSha256Hex = (keyText, msgText) => {
+    const enc = new TextEncoder();
+    let key = enc.encode(keyText);
+    if (key.length > 64) key = sha256(key);
+    const pad = (x) => { const p = new Uint8Array(64).fill(x); key.forEach((b, i) => { p[i] ^= b; }); return p; };
+    const join = (a, b) => { const o = new Uint8Array(a.length + b.length); o.set(a); o.set(b, a.length); return o; };
+    const mac = sha256(join(pad(0x5c), sha256(join(pad(0x36), enc.encode(msgText)))));
+    return Array.from(mac, (b) => b.toString(16).padStart(2, '0')).join('');
+  };
+
+  // Log in without sending the password: the host issues a single-use nonce
+  // and we answer with HMAC-SHA256(password, nonce). Hosts without the
+  // challenge endpoint (older releases, the Android host) get the password
+  // itself, as before.
+  // A generated password may be typed without dashes, in either case.
+  function canonical(pw) {
+    const bare = pw.replace(/[\s-]/g, '').toUpperCase();
+    return /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{12}$/.test(bare)
+      ? bare.slice(0, 4) + '-' + bare.slice(4, 8) + '-' + bare.slice(8) : pw;
+  }
+  async function login(pw) {
+    pw = canonical(pw);
+    try {
+      const ch = await fetch('session/challenge', { cache: 'no-store', credentials: 'same-origin' });
+      if (ch.status === 429) return false;
+      let nonce = '';
+      if (ch.ok) {
+        try { nonce = (await ch.json()).nonce || ''; } catch (e) { nonce = ''; }
+      }
+      if (nonce) {
+        const res = await fetch('session', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ nonce, proof: hmacSha256Hex(pw, nonce) }),
+          credentials: 'same-origin'
+        });
+        return res.ok;
+      }
+      const res = await fetch('session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: pw }),
+        credentials: 'same-origin'
+      });
+      return res.ok;
+    } catch (e) { return false; }
+  }
+
+  // The password is exchanged for an HttpOnly session cookie, so it never
+  // travels in a URL, in the browser history or in a Referer header.
+  async function startSession(pw) {
+    const ok = await login(pw);
+    if (ok) password = '';
+    return ok;
+  }
+
+  function setStatus(text, kind) {
+    document.body.classList.toggle('off', !connected);
+    if (!connected) closeControls();
+    statusEl.textContent = text;
+    statusEl.className = kind || '';
+  }
+
+  function showOverlay(message) {
+    if (message) errEl.textContent = message;
+    overlay.classList.remove('hidden');
+    pwInput.focus();
+  }
+
+  function hideOverlay() {
+    errEl.textContent = '';
+    overlay.classList.add('hidden');
+  }
+
+  async function fetchFrame() {
+    const headers = { ...authHeaders(), cache: 'no-store' };
+    if (etag) headers['If-None-Match'] = etag;
+    const res = await fetch('frame.jpg?wait=1', { headers, cache: 'no-store' });
+    if (res.status === 401 || res.status === 403) {
+      const e = new Error('unauthorized'); e.code = 401; throw e;
+    }
+    if (res.status === 304) return null;
+    if (!res.ok) throw new Error('frame ' + res.status);
+    etag = res.headers.get('ETag') || '';
+    return await res.blob();
+  }
+
+  function applyZoom() {
+    if (!frameW || !frameH) return;
+    const css = getComputedStyle(stage);
+    const pad = parseFloat(css.paddingLeft) * 2 || 0;
+    const availW = Math.max(stage.clientWidth - pad, 1);
+    const availH = Math.max(stage.clientHeight - pad, 1);
+    let scale;
+    if (zoomMode === 'fit') {
+      scale = Math.min(availW / frameW, availH / frameH);   // may upscale
+    } else if (zoomMode === 'fill') {
+      scale = Math.max(availW / frameW, availH / frameH);   // crops
+    } else if (zoomMode === 'actual') {
+      scale = 1;
+    } else {
+      scale = Number(zoomMode) || 1;
+    }
+    const w = Math.max(Math.round(frameW * scale), 1);
+    const h = Math.max(Math.round(frameH * scale), 1);
+    frame.style.width = w + 'px';
+    frame.style.height = h + 'px';
+    drawCursor();
+    stage.classList.toggle('fill', zoomMode === 'fill');
+  }
+
+  async function drawBlob(blob) {
+    const url = URL.createObjectURL(blob);
+    frame.src = url;                 // the old picture stays until this is ready
+    try { await frame.decode(); } catch (_) { URL.revokeObjectURL(url); return false; }
+    everConnected = true;
+    if (frameW !== frame.naturalWidth || frameH !== frame.naturalHeight) {
+      frameW = frame.naturalWidth; frameH = frame.naturalHeight;
+      applyZoom();
+    }
+    if (lastUrl) URL.revokeObjectURL(lastUrl);
+    lastUrl = url;
+    return true;
+  }
+
+  async function loop() {
+    while (connected) {
+      const started = performance.now();
+      let fresh = false;
+      try {
+        const blob = await fetchFrame();
+        if (blob) {
+          fresh = true;
+          const ok = await drawBlob(blob);
+          if (ok) frameTimes.push(performance.now());
+        }
+        lastFrameAt = Date.now();   // an unchanged screen is still a live one
+        if (!overlay.classList.contains('hidden')) hideOverlay();
+      } catch (e) {
+        if (e.code === 401) {
+          connected = false;
+          $('btnDisc').disabled = true;
+          setStatus('Disconnected', 'error');
+          showOverlay(everConnected ? 'Wrong password or sharing stopped.' : '');
+          return;
+        }
+        setStatus('Reconnecting…', 'warn');
+      }
+      // The host answers as soon as the picture changes, so ask again at once.
+      // Pause only for an older host, or after an error.
+      const elapsed = performance.now() - started;
+      if (!fresh && elapsed < 100) await new Promise((r) => setTimeout(r, 40));
+    }
+  }
+
+  setInterval(() => {
+    if (!connected || Date.now() - lastFrameAt > 2500) return;
+    const cutoff = performance.now() - 2000;
+    frameTimes = frameTimes.filter((t) => t >= cutoff);
+    const fps = Math.round(frameTimes.length / 2);
+    setStatus(`${frameW}×${frameH} · ${fps} fps`, 'live');
+  }, 1000);
+
+  async function connect() {
+    password = pwInput.value.trim();
+    if (!plainPw && password.length > 0 && password.length < 12) {
+      errEl.textContent = 'Fill in all 12 boxes.'; return;
+    }
+    if (!password) { errEl.textContent = 'Enter the access password.'; return; }
+    const ok = await startSession(password);
+    if (!ok) {
+      errEl.textContent = 'Wrong password.';
+      return;
+    }
+    pwInput.value = last = ''; drawCells();
+    begin();
+  }
+
+  function begin() {
+    connected = true;
+    $('btnDisc').disabled = false;
+    setStatus('Connecting…', 'warn');
+    loadDisplays();
+    loadInfo();
+    loop();
+  }
+
+  // Input goes out one event at a time: parallel requests can arrive in the
+  // wrong order, which scrambles typing and leaves the mouse button stuck.
+  const inputQueue = [];
+  let sending = false;
+  function send(ev) {
+    if (!connected) return;
+    const last = inputQueue[inputQueue.length - 1];
+    if (ev.type === 'move' && last && last.type === 'move') inputQueue[inputQueue.length - 1] = ev;
+    else inputQueue.push(ev);
+    pump();
+  }
+  async function pump() {
+    if (sending) return;
+    sending = true;
+    while (connected && inputQueue.length) {
+      const res = await post('input', inputQueue.shift());
+      if (res && res.status === 403) {
+        const why = (await res.text()).trim();
+        inputQueue.length = 0;
+        showNotice(/accessibility/i.test(why)
+          ? 'View only. On the device you are controlling, allow RDP Link under Accessibility, then try again.'
+          : 'View only. The other device does not allow control.');
+      } else if (res && res.ok) showNotice('');
+      else if (!res || !res.ok) showNotice('The last action was not received. Try again.');
+    }
+    inputQueue.length = 0;
+    sending = false;
+  }
+  function showNotice(text) {
+    const el = $('notice');
+    if (el.textContent === text && el.hidden === !text) return;
+    el.textContent = text; el.hidden = !text;
+    applyZoom();
+  }
+  async function loadInfo() {
+    try {
+      const res = await fetch('info', { cache: 'no-store', credentials: 'same-origin' });
+      if (!res.ok) return;
+      const info = await res.json();
+      if (info.platform === 'android' && !touchChosen) $('touchMode').value = 'direct';
+      if (info.input === false) {
+        showNotice('View only. On the device you are controlling, allow RDP Link under Accessibility.');
+      }
+      if (info.screen === false) {
+        showNotice('The picture may be blank. On the Mac, allow RDP Link under Screen Recording.');
+      }
+    } catch (_) { /* older hosts */ }
+    drawCursor();
+  }
+
+  async function post(path, body) {
+    if (!connected) return null;
+    try {
+      const res = await fetch(path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        body: JSON.stringify(body)
+      });
+      return res;
+    } catch (e) { return null; }
+  }
+
+  // -- coordinate mapping ---------------------------------------------------
+  function toRemote(ev) {
+    const r = frame.getBoundingClientRect();
+    if (!frameW || !frameH) return { x: 0, y: 0 };
+    const x = Math.round((ev.clientX - r.left) / r.width * frameW);
+    const y = Math.round((ev.clientY - r.top) / r.height * frameH);
+    return {
+      x: Math.max(0, Math.min(frameW - 1, x)),
+      y: Math.max(0, Math.min(frameH - 1, y))
+    };
+  }
+
+  let moveQueued = null, moveTimer = null;
+  frame.addEventListener('mousemove', (ev) => {
+    moveQueued = toRemote(ev);
+    if (moveTimer) return;
+    moveTimer = setTimeout(() => {
+      moveTimer = null;
+      if (moveQueued) send({ type: 'move', ...moveQueued });
+    }, 40);
+  });
+
+  frame.addEventListener('mousedown', (ev) => {
+    ev.preventDefault();
+    const p = toRemote(ev);
+    // Press and release are separate events so dragging (selecting text,
+    // moving a window, drawing) works instead of only clicking.
+    send({ type: 'down', x: p.x, y: p.y, button: ev.button === 2 ? 3 : 1 });
+  });
+  frame.addEventListener('mouseup', (ev) => {
+    const p = toRemote(ev);
+    send({ type: 'up', x: p.x, y: p.y, button: ev.button === 2 ? 3 : 1 });
+  });
+  // Release the button even when the pointer leaves the frame, so a drag
+  // cannot leave the host's mouse stuck down.
+  let mouseHeld = false;
+  frame.addEventListener('mousedown', () => { mouseHeld = true; });
+  window.addEventListener('mouseup', (ev) => {
+    const held = mouseHeld;
+    mouseHeld = false;
+    if (!held || frame.contains(ev.target)) return;
+    const p = toRemote(ev);
+    send({ type: 'up', x: p.x, y: p.y, button: ev.button === 2 ? 3 : 1 });
+  });
+  frame.addEventListener('contextmenu', (ev) => ev.preventDefault());
+
+  frame.addEventListener('wheel', (ev) => {
+    ev.preventDefault();
+    send({ type: 'wheel', delta: ev.deltaY > 0 ? -1 : 1 });
+  }, { passive: false });
+
+  // -- touch ---------------------------------------------------------------
+  // "Move the cursor" works like a laptop trackpad, so small targets can be
+  // hit on a small screen. "Tap the screen" clicks where the finger lands.
+  const hasTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+  const touchMode = $('touchMode'), cursorEl = $('cursor');
+  let touchChosen = !!localStorage.getItem('officerdp.touch');
+  if (touchChosen) touchMode.value = localStorage.getItem('officerdp.touch');
+  let cursor = null;                      // remote position
+  let touch = null, holdTimer = null;
+  const pointerMode = () => touchMode.value === 'pointer';
+
+  function drawCursor() {
+    const show = connected && pointerMode() && hasTouch && frameW > 0;
+    cursorEl.hidden = !show;
+    if (!show) return;
+    if (!cursor) cursor = { x: frameW / 2, y: frameH / 2 };
+    const r = frame.getBoundingClientRect();
+    cursorEl.style.left = r.left + cursor.x / frameW * r.width + 'px';
+    cursorEl.style.top = r.top + cursor.y / frameH * r.height + 'px';
+  }
+  stage.addEventListener('scroll', drawCursor);
+  const at = () => ({ x: Math.round(cursor.x), y: Math.round(cursor.y) });
+  const middle = (ts) => ({ x: (ts[0].clientX + ts[1].clientX) / 2,
+                            y: (ts[0].clientY + ts[1].clientY) / 2 });
+
+  stage.addEventListener('touchstart', (ev) => {
+    if (!connected || !frameW || !overlay.classList.contains('hidden')) return;
+    ev.preventDefault();
+    clearTimeout(holdTimer);
+    if (ev.touches.length === 2) {
+      if (touch && touch.drag) send({ type: 'up', ...at(), button: 1 });
+      const m = middle(ev.touches);
+      touch = { two: true, x: m.x, y: m.y, moved: false, start: Date.now() };
+      return;
+    }
+    if (ev.touches.length !== 1) return;
+    const t = ev.touches[0];
+    touch = { x: t.clientX, y: t.clientY, sx: t.clientX, sy: t.clientY,
+              moved: false, start: Date.now(), drag: false };
+    if (pointerMode()) {
+      if (!cursor) drawCursor();
+      holdTimer = setTimeout(() => {
+        if (!touch || touch.two || touch.moved || !cursor) return;
+        touch.drag = true;
+        if (navigator.vibrate) navigator.vibrate(20);
+        send({ type: 'down', ...at(), button: 1 });
+      }, 450);
+    }
+  }, { passive: false });
+
+  stage.addEventListener('touchmove', (ev) => {
+    if (!touch) return;
+    ev.preventDefault();
+    if (touch.two) {
+      if (ev.touches.length < 2) return;
+      const m = middle(ev.touches), dy = m.y - touch.y;
+      if (Math.abs(dy) > 14) {
+        touch.moved = true; touch.y = m.y;
+        send({ type: 'wheel', delta: dy > 0 ? 1 : -1 });
+      }
+      return;
+    }
+    const t = ev.touches[0];
+    const dx = t.clientX - touch.x, dy = t.clientY - touch.y;
+    if (!touch.moved && Math.hypot(t.clientX - touch.sx, t.clientY - touch.sy) < 8) return;
+    if (pointerMode() && cursor) {
+      if (!touch.moved) clearTimeout(holdTimer);
+      touch.moved = true;
+      const r = frame.getBoundingClientRect();
+      cursor.x = Math.max(0, Math.min(frameW - 1, cursor.x + dx * frameW / r.width * 1.2));
+      cursor.y = Math.max(0, Math.min(frameH - 1, cursor.y + dy * frameH / r.height * 1.2));
+      touch.x = t.clientX; touch.y = t.clientY;
+      drawCursor();
+      send({ type: 'move', ...at() });
+    } else if (Math.abs(dy) > 12) {
+      touch.moved = true;
+      send({ type: 'wheel', delta: dy > 0 ? 1 : -1 });
+      touch.x = t.clientX; touch.y = t.clientY;
+    }
+  }, { passive: false });
+
+  const endTouch = (ev, cancelled) => {
+    if (!touch) return;
+    clearTimeout(holdTimer);
+    if (ev.touches.length) return;        // wait for the last finger
+    const quick = !cancelled && !touch.moved && Date.now() - touch.start < 450;
+    if (touch.drag) send({ type: 'up', ...at(), button: 1 });
+    else if (quick && pointerMode() && cursor) {
+      send({ type: 'click', ...at(), button: touch.two ? 3 : 1 });
+    } else if (quick && !pointerMode()) {
+      const p = toRemote({ clientX: touch.sx === undefined ? touch.x : touch.sx,
+                           clientY: touch.sy === undefined ? touch.y : touch.sy });
+      send({ type: 'click', x: p.x, y: p.y, button: touch.two ? 3 : 1 });
+    }
+    touch = null;
+  };
+  stage.addEventListener('touchend', (ev) => endTouch(ev, false));
+  stage.addEventListener('touchcancel', (ev) => endTouch(ev, true));
+
+  // -- on-screen keyboard --------------------------------------------------
+  // Phone keyboards report text changes, not key presses, so the difference
+  // from the previous text is what gets typed.
+  const kbd = $('kbd'), PAD = '        ';
+  let typed = PAD;
+  function resetKeyboard() { kbd.value = typed = PAD; kbd.setSelectionRange(PAD.length, PAD.length); }
+  function syncKeyboard(ev) {
+    const now = kbd.value;
+    let same = 0;
+    while (same < typed.length && same < now.length && typed[same] === now[same]) same++;
+    for (let i = same; i < typed.length; i++) send({ type: 'key', key: 'backspace' });
+    const added = now.slice(same);
+    added.split('\n').forEach((part, i) => {
+      if (i) send({ type: 'key', key: 'enter' });
+      if (part) send({ type: 'text', text: part });
+    });
+    typed = now;
+    if (!ev.isComposing && (now.length < 4 || now.length > 60)) resetKeyboard();
+  }
+  kbd.addEventListener('input', syncKeyboard);
+  kbd.addEventListener('compositionend', () => { if (typed.length > 60) resetKeyboard(); });
+
+  // -- keyboard ------------------------------------------------------------
+  const SPECIAL = {
+    Enter: 'enter', Backspace: 'backspace', Escape: 'escape', Tab: 'tab',
+    Delete: 'delete', Home: 'home', End: 'end', PageUp: 'pageup',
+    PageDown: 'pagedown', ArrowUp: 'up', ArrowDown: 'down',
+    ArrowLeft: 'left', ArrowRight: 'right', ' ': 'space'
+  };
+
+  document.addEventListener('keydown', (ev) => {
+    if (!connected || ev.target === pwInput) return;
+    if (ev.target === kbd) {
+      // Letters and Backspace arrive as text changes; see syncKeyboard.
+      if (SPECIAL[ev.key] && ev.key !== ' ' && ev.key !== 'Backspace') {
+        ev.preventDefault();
+        send({ type: 'key', key: SPECIAL[ev.key] });
+      }
+      return;
+    }
+    if (/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(ev.target.tagName || '')) return;
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return; // keep browser shortcuts
+    if (SPECIAL[ev.key]) {
+      ev.preventDefault();
+      send({ type: 'key', key: SPECIAL[ev.key] });
+    } else if (ev.key.length === 1) {
+      ev.preventDefault();
+      send({ type: 'text', text: ev.key });
+    }
+  });
+
+  document.querySelectorAll('#keys [data-key]').forEach((btn) => {
+    // Keep the on-screen keyboard open while these are tapped.
+    btn.addEventListener('mousedown', (ev) => ev.preventDefault());
+    btn.addEventListener('click', () => send({ type: 'key', key: btn.dataset.key }));
+  });
+
+  $('btnType').addEventListener('click', () => {
+    resetKeyboard(); kbd.focus();
+  });
+
+  // -- clipboard -----------------------------------------------------------
+  async function copyFromHost() {
+    try {
+      const res = await fetch('clipboard', { headers: authHeaders(), cache: 'no-store' });
+      if (!res.ok) throw new Error('clipboard ' + res.status);
+      const data = await res.json();
+      const text = data.text || '';
+      try {
+        await navigator.clipboard.writeText(text);
+        toast(text ? 'Copied from remote' : 'Remote clipboard is empty');
+      } catch (_) {
+        toast(text ? 'Remote clipboard: ' + text.slice(0, 40) : 'Remote clipboard is empty');
+      }
+    } catch (_) { toast('Clipboard unavailable'); }
+  }
+
+  async function sendToHost(text) {
+    if (!text) return false;
+    const res = await post('clipboard', { text });
+    const ok = !!(res && res.ok);
+    toast(ok ? 'Clipboard sent' : 'Could not send the clipboard');
+    const state = $('clipState');
+    if (state) state.textContent = ok ? 'Sent' : 'Send failed';
+    return ok;
+  }
+
+  $('btnClip').addEventListener('click', copyFromHost);
+  $('clipGet').addEventListener('click', copyFromHost);
+  $('clipSend').addEventListener('click', async () => {
+    let text = '';
+    try {
+      text = await navigator.clipboard.readText();
+    } catch (_) {
+      text = prompt('Text to send to the host:') || '';
+    }
+    await sendToHost(text);
+  });
+
+  // Pasting into the page forwards the clipboard to the host, which is what
+  // a remote-desktop user expects.
+  document.addEventListener('paste', (ev) => {
+    if (!connected) return;
+    const inField = ev.target && (ev.target.tagName === 'INPUT' || ev.target.tagName === 'TEXTAREA');
+    if (inField) return;
+    const text = ev.clipboardData && ev.clipboardData.getData('text');
+    if (text) { ev.preventDefault(); sendToHost(text); }
+  });
+
+  // -- view controls -------------------------------------------------------
+  function setZoomMode(mode, announce) {
+    zoomMode = mode;
+    localStorage.setItem(SCALE_KEY, zoomMode);
+    applyZoom();
+    const labels = { fit: 'Fit', fill: 'Fill', actual: '1:1' };
+    if (announce) toast('Scale: ' + (labels[zoomMode] || Math.round(Number(zoomMode) * 100) + '%'));
+    // sync seg + slider
+    document.querySelectorAll('[data-zoomseg]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.zoomseg === zoomMode);
+    });
+    const slider = $('zoomSlider');
+    const val = $('zoomVal');
+    if (slider && val) {
+      if (zoomMode === 'fit' || zoomMode === 'fill' || zoomMode === 'actual') {
+        // leave slider as last numeric
+      } else {
+        slider.value = Math.round(Number(zoomMode) * 100);
+        val.textContent = slider.value + '%';
+      }
+    }
+  }
+
+  document.querySelectorAll('[data-zoomseg]').forEach((btn) => {
+    btn.addEventListener('click', () => setZoomMode(btn.dataset.zoomseg, true));
+  });
+  const zoomSlider = $('zoomSlider');
+  if (zoomSlider) {
+    zoomSlider.addEventListener('input', (ev) => {
+      const v = Number(ev.target.value);
+      $('zoomVal').textContent = v + '%';
+    });
+    zoomSlider.addEventListener('change', (ev) => {
+      setZoomMode(String(Number(ev.target.value) / 100), true);
+    });
+  }
+  // restore
+  if (['fit','fill','actual'].includes(zoomMode)) {
+    document.querySelectorAll('[data-zoomseg]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.zoomseg === zoomMode);
+    });
+  } else {
+    if (zoomSlider) { zoomSlider.value = Math.round(Number(zoomMode) * 100); $('zoomVal').textContent = zoomSlider.value + '%'; }
+  }
+  window.addEventListener('resize', applyZoom);
+  new ResizeObserver(applyZoom).observe(stage);
+  window.addEventListener('orientationchange', () => setTimeout(applyZoom, 150));
+
+  // -- host display picker --------------------------------------------------
+  async function loadDisplays() {
+    try {
+      const res = await fetch('displays', { headers: authHeaders(), cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      const list = data.displays || [];
+      if (list.length < 2) return;
+      const sel = $('display');
+      sel.innerHTML = '';
+      list.forEach((d) => {
+        const opt = document.createElement('option');
+        opt.value = String(d.index);
+        const size = d.width && d.height ? ` (${d.width}×${d.height})` : '';
+        opt.textContent = `Display ${d.index + 1}${size}`;
+        if (d.index === data.active) opt.selected = true;
+        sel.appendChild(opt);
+      });
+      sel.hidden = false;
+    } catch (_) { /* older hosts */ }
+  }
+  $('display').addEventListener('change', async (ev) => {
+    const index = Number(ev.target.value);
+    try {
+      const res = await fetch('display', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        body: JSON.stringify({ index })
+      });
+      if (!res.ok) throw new Error('display ' + res.status);
+      etag = '';
+      toast('Switched to display ' + (index + 1));
+    } catch (_) { toast('Could not switch display'); }
+  });
+
+  $('btnKeys').addEventListener('click', () => {
+    const open = $('keys').hidden;
+    $('keys').hidden = !open;
+    if (open) { resetKeyboard(); kbd.focus(); } else kbd.blur();
+    applyZoom();
+  });
+  function setMore(open) {
+    $('moreMenu').hidden = !open;
+    $('btnMore').setAttribute('aria-expanded', String(open));
+  }
+  function closeControls() {
+    setMore(false);
+    $('keys').hidden = true; $('cursor').hidden = true; $('notice').hidden = true;
+    $('settingsPop').style.display = 'none';
+  }
+  $('btnMore').addEventListener('click', () => setMore($('moreMenu').hidden));
+  ['btnClip', 'btnDevices', 'btnFull', 'btnSettings'].forEach((id) =>
+    $(id).addEventListener('click', () => setMore(false)));
+  stage.addEventListener('pointerdown', () => setMore(false));
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape' && !$('moreMenu').hidden) { setMore(false); ev.stopPropagation(); }
+  }, true);
+  touchMode.addEventListener('change', () => {
+    touchChosen = true;
+    localStorage.setItem('officerdp.touch', touchMode.value);
+    drawCursor();
+  });
+  $('touchRow').hidden = !hasTouch;
+  $('btnFull').addEventListener('click', async () => {
+    try {
+      if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+      else await document.exitFullscreen();
+    } catch (_) { toast('Fullscreen blocked'); }
+  });
+
+  $('btnSettings').addEventListener('click', () => {
+    const p = $('settingsPop');
+    p.style.display = (p.style.display === 'none' || p.style.display === '') ? 'block' : 'none';
+  });
+  $('settingsClose').addEventListener('click', () => { $('settingsPop').style.display = 'none'; });
+  $('themeToggleViewer').addEventListener('click', () => {
+    const cur = document.documentElement.getAttribute('data-theme') || 'light';
+    const next = cur === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    localStorage.setItem('officerdp.theme', next);
+    toast('Theme: ' + next);
+  });
+  const savedThemeViewer = localStorage.getItem('officerdp.theme') || 'light';
+  document.documentElement.setAttribute('data-theme', savedThemeViewer);
+
+  $('btnDisc').addEventListener('click', () => {
+    connected = false;
+    $('btnDisc').disabled = true;
+    // End the session on the host too, so a reload asks for the password
+    // again instead of silently reconnecting.
+    password = '';
+    fetch('session/logout', { method: 'POST', credentials: 'same-origin', cache: 'no-store' })
+      .catch(() => { /* host unreachable: the session expires on its own */ });
+    setStatus('Disconnected', 'error');
+    showOverlay('Disconnected. Enter the password to reconnect.');
+  });
+
+  // -- password boxes ------------------------------------------------------
+  let plainPw = false;
+  const CODE = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  const cells = Array.from({ length: 12 }, () => $('cells').appendChild(document.createElement('i')));
+  function drawCells() {
+    if (plainPw) return;
+    cells.forEach((c, i) => {
+      c.textContent = pwInput.value[i] || '';
+      c.classList.toggle('on', i === Math.min(pwInput.selectionStart || 0, 11));
+    });
+  }
+  let last = '', replacing = false;
+  pwInput.addEventListener('input', (ev) => {
+    if (plainPw) return;
+    const raw = pwInput.value, at = pwInput.selectionStart;
+    const tidy = (t) => [...t.toUpperCase()].filter((c) => CODE.includes(c)).join('');
+    const now = tidy(raw).slice(0, 12), caret = Math.min(tidy(raw.slice(0, at)).length, 12);
+    pwInput.value = now;
+    // When all boxes are full, typing moves on and replaces the next one.
+    // Otherwise the caret only moves, so fixing a gap never eats a neighbour.
+    replacing = !/^delete/.test(ev.inputType || '') && last.length === 12 && now.length === 12;
+    pwInput.setSelectionRange(caret, replacing ? Math.min(caret + 1, 12) : caret);
+    last = now;
+    drawCells();
+  });
+  pwInput.addEventListener('keydown', (ev) => {
+    // Backspace right after a correction removes the corrected character.
+    if (plainPw || ev.key !== 'Backspace' || !replacing) return;
+    pwInput.setSelectionRange(pwInput.selectionStart, pwInput.selectionStart);
+  });
+  pwInput.addEventListener('click', (ev) => {
+    if (plainPw) return;
+    let n = cells.findIndex((c) => ev.clientX <= c.getBoundingClientRect().right + 3);
+    if (n < 0) n = 11;
+    n = Math.min(n, pwInput.value.length);
+    pwInput.setSelectionRange(n, Math.min(n + 1, pwInput.value.length));
+    replacing = false;
+    drawCells();
+  });
+  document.addEventListener('selectionchange', drawCells);
+  pwInput.addEventListener('focus', drawCells);
+  $('pwOther').addEventListener('click', () => {
+    plainPw = !plainPw;
+    pwInput.value = last = '';
+    $('code').classList.toggle('plain', plainPw);
+    // A free-form password is a secret typed in one field: mask it.
+    pwInput.type = plainPw ? 'password' : 'text';
+    pwInput.setAttribute('autocapitalize', plainPw ? 'off' : 'characters');
+    pwInput.setAttribute('aria-label', plainPw ? 'Access password' : 'Access password, 12 characters');
+    $('pwOther').textContent = plainPw ? 'Use the 12 boxes' : 'Use a different password';
+    drawCells();
+    pwInput.focus();
+  });
+  drawCells();
+  $('btnConnect').addEventListener('click', connect);
+  pwInput.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') connect(); });
+  $('btnForget').addEventListener('click', () => {
+    sessionStorage.removeItem(STORE_KEY);
+    password = '';
+    pwInput.value = last = ''; drawCells();
+    pwInput.focus();
+    toast('Saved password cleared');
+  });
+
+  // -- devices ------------------------------------------------------------
+  const basePath = location.pathname.endsWith('/')
+    ? location.pathname : location.pathname + '/';
+  const wsBase = (location.protocol === 'https:' ? 'wss://' : 'ws://') +
+    location.host + basePath;
+
+  let audioEl = null, micWS = null, micRecorder = null, serialWS = null;
+
+  async function loadCaps() {
+    try {
+      const res = await fetch('capabilities', { headers: authHeaders(), cache: 'no-store' });
+      if (!res.ok) throw new Error('capabilities ' + res.status);
+      const caps = await res.json();
+      $('secAudio').hidden = !caps.audio;
+      $('secMic').hidden = !caps.mic;
+      $('secCamera').hidden = !caps.camera;
+      $('secSerial').hidden = !caps.serial;
+      $('secPorts').hidden = !(caps.ports && caps.ports.length);
+      const links = $('portLinks');
+      links.innerHTML = '';
+      (caps.ports || []).forEach((port) => {
+        const a = document.createElement('a');
+        a.href = 'port/' + port + '/';
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.textContent = 'Port ' + port;
+        links.appendChild(a);
+      });
+      if (caps.serial) $('serialState').textContent = 'Target: ' + caps.serial;
+      showDevTab(document.querySelector('.devtab.active')?.dataset.devtab || 'audio');
+    } catch (e) {
+      $('devHint').textContent = 'Device bridge unavailable: ' + e.message;
+    }
+  }
+
+  $('btnDevices').addEventListener('click', () => {
+    const panel = $('devices');
+    panel.classList.toggle('open');
+    if (panel.classList.contains('open')) { loadCaps(); refreshUSB(); refreshFiles(); }
+  });
+  $('devClose').addEventListener('click', () => $('devices').classList.remove('open'));
+
+  // Device tabs
+  const devTabMap = {
+    audio: ['secAudio', 'secMic'],
+    camera: ['secCamera'],
+    serial: ['secSerial'],
+    ports: ['secPorts'],
+    usb: ['secUsb'],
+    files: ['secFiles'],
+    clip: ['secClipboard']
+  };
+  function showDevTab(name) {
+    Object.keys(devTabMap).forEach((k) => {
+      (devTabMap[k] || []).forEach((id) => {
+        const el = $(id);
+        if (el) el.hidden = (k !== name);
+      });
+    });
+    document.querySelectorAll('.devtab').forEach((b) => {
+      b.classList.toggle('active', b.dataset.devtab === name);
+      b.style.background = b.dataset.devtab === name ? 'var(--primary)' : 'var(--bg-container)';
+      b.style.color = b.dataset.devtab === name ? '#fff' : 'var(--text)';
+      b.style.border = '1px solid var(--border)';
+    });
+  }
+  document.querySelectorAll('.devtab').forEach((btn) => {
+    btn.addEventListener('click', () => showDevTab(btn.dataset.devtab));
+  });
+  showDevTab('audio');
+
+  $('audioPlay').addEventListener('click', () => {
+    if (!audioEl) audioEl = new Audio();
+    audioEl.src = 'audio';
+    audioEl.play().then(() => { $('audioState').textContent = 'Playing'; })
+      .catch((e) => { $('audioState').textContent = 'Cannot play: ' + e.message; });
+  });
+  $('audioStop').addEventListener('click', () => {
+    if (audioEl) { audioEl.pause(); audioEl.src = ''; }
+    $('audioState').textContent = 'Stopped';
+  });
+
+  $('micStart').addEventListener('click', async () => {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      $('micState').textContent = 'Microphone needs HTTPS or localhost';
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      micWS = new WebSocket(wsBase + 'mic');
+      micWS.binaryType = 'arraybuffer';
+      micWS.onopen = () => {
+        micRecorder = new MediaRecorder(stream, { mimeType: 'audio/webm;codecs=opus' });
+        micRecorder.ondataavailable = (ev) => {
+          if (ev.data.size && micWS?.readyState === WebSocket.OPEN) micWS.send(ev.data);
+        };
+        micRecorder.start(250);
+        $('micState').textContent = 'Streaming microphone';
+      };
+      micWS.onerror = () => { $('micState').textContent = 'Microphone bridge failed'; };
+    } catch (e) {
+      $('micState').textContent = 'Microphone unavailable: ' + e.message;
+    }
+  });
+  function stopMic() {
+    try { micRecorder?.stop(); } catch (_) {}
+    micRecorder = null;
+    try { micWS?.close(); } catch (_) {}
+    micWS = null;
+    $('micState').textContent = 'Stopped';
+  }
+  $('micStop').addEventListener('click', stopMic);
+
+  $('cameraStart').addEventListener('click', () => {
+    const img = $('cameraImg');
+    img.hidden = false;
+    img.src = 'camera.mjpg?t=' + Date.now();
+    $('cameraState').textContent = 'Showing remote camera';
+  });
+  $('cameraStop').addEventListener('click', () => {
+    const img = $('cameraImg');
+    img.src = '';
+    img.hidden = true;
+    $('cameraState').textContent = 'Stopped';
+  });
+
+  $('serialConnect').addEventListener('click', () => {
+    serialWS = new WebSocket(wsBase + 'serial');
+    serialWS.binaryType = 'arraybuffer';
+    serialWS.onopen = () => { $('serialState').textContent = 'Connected'; };
+    serialWS.onmessage = (ev) => {
+      const text = new TextDecoder().decode(ev.data);
+      const out = $('serialOut');
+      out.value += text;
+      out.scrollTop = out.scrollHeight;
+    };
+    serialWS.onclose = () => { $('serialState').textContent = 'Disconnected'; };
+  });
+  $('serialDisconnect').addEventListener('click', () => {
+    serialWS?.close();
+    serialWS = null;
+  });
+  // -- USB/IP --------------------------------------------------------------
+  async function refreshUSB() {
+    try {
+      const res = await fetch('usb/list', { headers: authHeaders(), cache: 'no-store' });
+      if (!res.ok) throw new Error('usb list ' + res.status);
+      const data = await res.json();
+      $('secUsb').hidden = !data.enabled;
+      const list = $('usbList');
+      list.innerHTML = '';
+      if (!data.devices || !data.devices.length) {
+        list.textContent = 'No exportable USB devices.';
+        return;
+      }
+      data.devices.forEach((dev) => {
+        const row = document.createElement('div');
+        row.className = 'row';
+        row.style.alignItems = 'center';
+        row.style.margin = '4px 0';
+        const label = document.createElement('span');
+        label.style.flex = '1';
+        label.textContent = (dev.product || 'USB device') + ' · ' + dev.busid;
+        const bind = document.createElement('button');
+        bind.textContent = 'Bind';
+        bind.onclick = () => usbAction('bind', dev.busid);
+        const unbind = document.createElement('button');
+        unbind.textContent = 'Unbind';
+        unbind.onclick = () => usbAction('unbind', dev.busid);
+        row.append(label, bind, unbind);
+        list.appendChild(row);
+      });
+    } catch (e) {
+      $('secUsb').hidden = true;
+    }
+  }
+  async function usbAction(action, busid) {
+    try {
+      const res = await fetch('usb/' + action, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        body: JSON.stringify({ busid })
+      });
+      toast(res.ok ? ('USB ' + action + ': ' + busid) : (await res.text()));
+      refreshUSB();
+    } catch (_) { toast('USB action failed'); }
+  }
+
+  // -- guest camera -> host virtual camera ---------------------------------
+  let shareCamStream = null, shareCamTimer = null, shareCamWS = null;
+  $('shareCamStart').addEventListener('click', async () => {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      $('shareCamState').textContent = 'Camera needs HTTPS or localhost';
+      return;
+    }
+    try {
+      shareCamStream = await navigator.mediaDevices.getUserMedia({
+        video: { width: 640, height: 480 } });
+      shareCamWS = new WebSocket(wsBase + 'camera/in');
+      const video = document.createElement('video');
+      video.srcObject = shareCamStream;
+      video.muted = true;
+      await video.play();
+      const canvas = document.createElement('canvas');
+      canvas.width = 640; canvas.height = 480;
+      const ctx = canvas.getContext('2d');
+      shareCamTimer = setInterval(() => {
+        if (shareCamWS?.readyState !== WebSocket.OPEN) return;
+        ctx.drawImage(video, 0, 0, 640, 480);
+        canvas.toBlob((blob) => {
+          if (blob && shareCamWS?.readyState === WebSocket.OPEN) blob.arrayBuffer()
+            .then((buf) => shareCamWS.send(buf));
+        }, 'image/jpeg', 0.7);
+      }, 125);
+      $('shareCamState').textContent = 'Sharing this camera';
+    } catch (e) {
+      $('shareCamState').textContent = 'Camera unavailable: ' + e.message;
+    }
+  });
+  function stopShareCam() {
+    clearInterval(shareCamTimer); shareCamTimer = null;
+    shareCamStream?.getTracks().forEach((t) => t.stop()); shareCamStream = null;
+    try { shareCamWS?.close(); } catch (_) {}
+    shareCamWS = null;
+    $('shareCamState').textContent = 'Stopped';
+  }
+  $('shareCamStop').addEventListener('click', stopShareCam);
+
+  // -- files --------------------------------------------------------------
+  async function refreshFiles() {
+    const list = $('fileList');
+    try {
+      const res = await fetch('files', { headers: authHeaders(), cache: 'no-store' });
+      if (!res.ok) throw new Error('files ' + res.status);
+      const names = await res.json();
+      list.innerHTML = '';
+      if (!names.length) { list.textContent = 'No files yet.'; return; }
+      names.forEach((name) => {
+        const row = document.createElement('div');
+        row.className = 'row';
+        row.style.alignItems = 'center';
+        row.style.margin = '4px 0';
+        const link = document.createElement('a');
+        link.href = 'download?name=' + encodeURIComponent(name);
+        link.textContent = name;
+        link.style.flex = '1';
+        link.setAttribute('download', name);
+        row.appendChild(link);
+        list.appendChild(row);
+      });
+    } catch (e) {
+      list.textContent = 'File list unavailable.';
+    }
+  }
+  $('fileRefresh').addEventListener('click', refreshFiles);
+  $('fileUpload').addEventListener('click', () => $('fileInput').click());
+  $('fileInput').addEventListener('change', async (ev) => {
+    const file = ev.target.files && ev.target.files[0];
+    if (!file) return;
+    const form = new FormData();
+    form.append('file', file, file.name);
+    try {
+      const res = await fetch('upload?name=' + encodeURIComponent(file.name), {
+        method: 'POST', body: form, headers: authHeaders(), credentials: 'same-origin'
+      });
+      toast(res.ok ? ('Uploaded ' + file.name) : ('Upload failed: ' + res.status));
+      if (res.ok) refreshFiles();
+    } catch (e) { toast('Upload failed'); }
+    ev.target.value = '';
+  });
+
+  $('serialIn').addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Enter') return;
+    ev.preventDefault();
+    if (serialWS?.readyState === WebSocket.OPEN) {
+      serialWS.send(new TextEncoder().encode(ev.target.value + '\n'));
+      ev.target.value = '';
+    }
+  });
+
+  (async () => {
+    if (password) {
+      if (await startSession(password)) { begin(); return; }
+      // The password from the link no longer works: ask again.
+      password = '';
+      pwInput.value = '';
+      showOverlay('The password in the link was rejected.');
+      return;
+    }
+    // A session cookie may still be valid after a reload.
+    begin();
+  })();
+})();
+</script>
+</body>
+</html>
