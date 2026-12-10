@@ -62,6 +62,41 @@ class HostService : Service() {
         // transactions near 1 MiB (UTF-16), so larger text is rejected.
         private const val MAX_CLIPBOARD_BYTES = 256 * 1024
         private const val HEARTBEAT_MS = 5_000L
+
+        /** Everything guests have uploaded together may use this much. */
+        const val INBOX_MAX_BYTES = 1024L * 1024 * 1024
+        private val inboxLock = Any()
+
+        fun inboxDir(context: Context): File =
+            File(context.filesDir, "inbox").apply { mkdirs() }
+
+        private fun inboxFiles(context: Context): List<File> =
+            inboxDir(context).listFiles()?.filter { it.isFile } ?: emptyList()
+
+        fun inboxSize(context: Context): Long = inboxFiles(context).sumOf { it.length() }
+
+        fun clearInbox(context: Context): Unit = synchronized(inboxLock) {
+            inboxFiles(context).forEach { it.delete() }
+        }
+
+        /**
+         * Frees space for [incoming] bytes about to be stored as [target] by
+         * deleting the oldest uploads. False when it cannot fit at all.
+         */
+        fun makeInboxRoom(context: Context, incoming: Long, target: File): Boolean =
+            synchronized(inboxLock) {
+                if (incoming > INBOX_MAX_BYTES) return false
+                // The file being replaced does not count against the cap.
+                val others = inboxFiles(context).filter { it.name != target.name }
+                    .sortedBy { it.lastModified() }
+                var used = others.sumOf { it.length() }
+                for (old in others) {
+                    if (used + incoming <= INBOX_MAX_BYTES) break
+                    val size = old.length()
+                    if (old.delete()) used -= size
+                }
+                used + incoming <= INBOX_MAX_BYTES
+            }
     }
 
     private val prefs by lazy { getSharedPreferences("officerdp", MODE_PRIVATE) }
@@ -131,7 +166,15 @@ class HostService : Service() {
             projection = mpm.getMediaProjection(resultCode, data)
             startCapture()
         }
-        return START_STICKY
+        if (projection == null) {
+            // Restarted by the system, or started without the user's consent
+            // result: a screen-capture grant cannot be reused, so there is
+            // nothing to share. Stop instead of advertising an empty session;
+            // onDestroy clears the "sharing" state the UI reads.
+            audit("started without a screen-capture grant; stopping")
+            stopSelf()
+        }
+        return START_NOT_STICKY
     }
 
     private fun startCapture() {
@@ -152,6 +195,17 @@ class HostService : Service() {
                 audit("media projection stopped by system")
                 stopSelf()
             }
+
+            // Android 14+: reports what is really captured. With "share one
+            // app" this is the app's window, not the whole screen.
+            override fun onCapturedContentResize(width: Int, height: Int) {
+                capturedWidth = width
+                capturedHeight = height
+            }
+
+            override fun onCapturedContentVisibilityChanged(isVisible: Boolean) {
+                capturedVisible = isVisible
+            }
         }, handler)
 
         imageReader = newReader(width, height, handler)
@@ -161,6 +215,38 @@ class HostService : Service() {
             imageReader?.surface, null, handler
         )
         audit("capture started ${width}x${height}")
+    }
+
+    // What MediaProjection says it captures (0 until reported; never reported
+    // before Android 14, where only the whole screen can be shared).
+    @Volatile private var capturedWidth = 0
+    @Volatile private var capturedHeight = 0
+    @Volatile private var capturedVisible = true
+
+    /**
+     * Why pointer input cannot be mapped onto the real screen, or null when
+     * it can. Gestures are injected in screen coordinates. With Android 14's
+     * "share one app" the picture shows a single window; unless that window
+     * covers the whole screen its position is unknown, so a tap would land
+     * somewhere else. Refusing is better than tapping the wrong place.
+     */
+    fun pointerBlockReason(): String? {
+        if (!capturedVisible) {
+            return "the shared app is not on screen: open it on the device, or share the entire screen"
+        }
+        val cw = capturedWidth
+        val ch = capturedHeight
+        if (cw <= 0 || ch <= 0) return null
+        val metrics = screenMetrics()
+        val sw = metrics.widthPixels
+        val sh = metrics.heightPixels
+        // A full-screen app (or the whole screen) maps 1:1; a few pixels of
+        // tolerance cover rounding. The swapped match covers the moment
+        // between a rotation and the capture being resized.
+        fun near(a: Int, b: Int) = kotlin.math.abs(a - b) <= 4
+        if ((near(cw, sw) && near(ch, sh)) || (near(cw, sh) && near(ch, sw))) return null
+        return "only part of the screen is shared (${cw}x${ch} of ${sw}x${sh}): " +
+            "share the entire screen to allow control"
     }
 
     /** The whole screen, including the area behind the system bars. */
@@ -787,6 +873,8 @@ class HostService : Service() {
                     .put("version", VERSION)
                     .put("platform", "android")
                     .put("input", InputAccessibilityService.instance != null)
+                    // Key events may carry "mods" (ctrl/alt/shift).
+                    .put("keys", JSONArray(listOf("mods")))
                 return newFixedLengthResponse(
                     Response.Status.OK, "application/json", body.toString()
                 )
@@ -858,7 +946,15 @@ class HostService : Service() {
 
         // -- clipboard and file transfer (parity with the desktop host) ------
         private val inbox: File
-            get() = File(service.filesDir, "inbox").apply { mkdirs() }
+            get() = inboxDir(service)
+
+        private fun insufficientStorage(): Response = newFixedLengthResponse(
+            object : Response.IStatus {
+                override fun getDescription() = "507 Insufficient Storage"
+                override fun getRequestStatus() = 507
+            },
+            "text/plain", "the shared inbox is full: clear it in RDP Link settings on the device"
+        )
 
         private fun bodyText(session: IHTTPSession): String {
             val map = HashMap<String, String>()
@@ -897,15 +993,22 @@ class HostService : Service() {
                 }
                 return newFixedLengthResponse(Response.Status.NO_CONTENT, "text/plain", "")
             }
+            // Android 10+ only lets the focused app (or the keyboard) read the
+            // clipboard. A direct read works while RDP Link is on screen;
+            // otherwise the accessibility service takes focus for a moment
+            // to read it. Without that service there is no way to read it.
             var text = readClipboard()
+            val a11y = InputAccessibilityService.instance
+            if (text.isEmpty() && a11y != null) text = a11y.readClipboard()
+            val body = JSONObject().put("text", text)
             if (text.isEmpty()) {
-                // The OS refuses clipboard reads for background apps; the
-                // accessibility service keeps the last value.
-                text = InputAccessibilityService.instance?.clipboardCache().orEmpty()
+                body.put("available", a11y != null)
+                body.put("reason",
+                    if (a11y == null) "accessibility permission required to read this device's clipboard"
+                    else "clipboard is empty or could not be read")
             }
             return newFixedLengthResponse(
-                Response.Status.OK, "application/json",
-                JSONObject().put("text", text).toString()
+                Response.Status.OK, "application/json", body.toString()
             )
         }
 
@@ -1005,18 +1108,21 @@ class HostService : Service() {
                             Response.Status.PAYLOAD_TOO_LARGE, "text/plain", "too large"
                         )
                     }
+                    if (!makeInboxRoom(service, temporary.length(), target)) return insufficientStorage()
                     temporary.copyTo(target, overwrite = true)
                 } else {
                     val raw = files["postData"]
                         ?: return newFixedLengthResponse(
                             Response.Status.BAD_REQUEST, "text/plain", "missing file"
                         )
-                    if (raw.toByteArray().size > 256L * 1024 * 1024) {
+                    val bytes = raw.toByteArray()
+                    if (bytes.size > 256L * 1024 * 1024) {
                         return newFixedLengthResponse(
                             Response.Status.PAYLOAD_TOO_LARGE, "text/plain", "too large"
                         )
                     }
-                    target.writeBytes(raw.toByteArray())
+                    if (!makeInboxRoom(service, bytes.size.toLong(), target)) return insufficientStorage()
+                    target.writeBytes(bytes)
                 }
             } catch (e: Exception) {
                 return newFixedLengthResponse(
@@ -1052,13 +1158,23 @@ class HostService : Service() {
             val height = frameHeight.get().coerceAtLeast(1)
             val x = ev.optDouble("x", 0.0).toFloat().let { if (it <= 1f) it * width else it }
             val y = ev.optDouble("y", 0.0).toFloat().let { if (it <= 1f) it * height else it }
+            if (type == "move" || type == "click" || type == "down" || type == "up" || type == "wheel") {
+                service.pointerBlockReason()?.let {
+                    return newFixedLengthResponse(Response.Status.CONFLICT, "text/plain", it)
+                }
+            }
             when (type) {
                 "move" -> a11y.pointerMove(x, y)
                 "click" -> a11y.tap(x, y)
                 "down" -> a11y.pointerDown(x, y)
                 "up" -> a11y.pointerUp(x, y)
-                "key" -> a11y.key(ev.optString("key"))
-                "text" -> a11y.appendText(ev.optString("text"))
+                "key" -> {
+                    val mods = ev.optJSONArray("mods")
+                    val names = HashSet<String>()
+                    if (mods != null) for (i in 0 until mods.length()) names.add(mods.optString(i).lowercase())
+                    a11y.key(ev.optString("key"), names)
+                }
+                "text" -> a11y.insertText(ev.optString("text"))
                 "wheel" -> a11y.scroll(ev.optInt("delta", 1))
                 else -> return newFixedLengthResponse(
                     Response.Status.BAD_REQUEST, "text/plain", "unknown input type"

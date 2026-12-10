@@ -21,6 +21,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -74,7 +75,9 @@ type Agent struct {
 	USBIP bool
 	LANIP string
 	WANIP string
-	Port  int
+	// Bind limits the agent to one local address; empty means every interface.
+	Bind string
+	Port int
 
 	mu        sync.Mutex
 	raw       *image.RGBA
@@ -179,7 +182,9 @@ func New(peerID, alias, password string, port int) *Agent {
 		relaySecret: hex.EncodeToString(secret),
 		Forwards:    map[int]bool{}, done: make(chan struct{})}
 	a.LANIP = lanIP()
-	a.WANIP = wanIP()
+	if LookupPublicIP {
+		a.WANIP = wanIP()
+	}
 	return a
 }
 
@@ -628,6 +633,9 @@ func (a *Agent) Serve() error {
 			"port":   a.Port,
 			"input":  input.PermissionError() == nil,
 			"screen": ScreenAllowed(),
+			// Key events this host understands beyond plain text: modifier
+			// combinations ("mods") and F1-F12 ("fn").
+			"keys": []string{"mods", "fn"},
 		})
 	})
 	mux.HandleFunc("/displays", func(w http.ResponseWriter, r *http.Request) {
@@ -715,6 +723,10 @@ func (a *Agent) Serve() error {
 		w.Write(f)
 	})
 	mux.HandleFunc("/input", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method", http.StatusMethodNotAllowed)
+			return
+		}
 		if !auth(w, r) {
 			return
 		}
@@ -818,6 +830,13 @@ func (a *Agent) Serve() error {
 		}
 		if r.Method != http.MethodPost {
 			http.Error(w, "method", http.StatusMethodNotAllowed)
+			return
+		}
+		// Guests may not fill the disk: the inbox (uploads and recordings)
+		// has a total budget, and the person at the host empties it.
+		if dirSize(a.InboxDir()) >= maxInboxBytes {
+			http.Error(w, "the host's inbox is full; remove files on the host first",
+				http.StatusInsufficientStorage)
 			return
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, maxUploadSize)
@@ -968,18 +987,9 @@ func (a *Agent) Serve() error {
 		w.WriteHeader(http.StatusNoContent)
 		go a.Stop()
 	})
-	addr4 := fmt.Sprintf("0.0.0.0:%d", a.Port)
-	ln4, err := net.Listen("tcp4", addr4)
+	listeners, err := a.listen()
 	if err != nil {
 		return err
-	}
-	listeners := []net.Listener{ln4}
-	// Listen on IPv6 separately. A single ":port" listener asks for a
-	// dual-stack socket, and macOS 26 completes the TCP handshake for LAN
-	// IPv4 clients on that socket without ever delivering them to accept().
-	// Two explicit sockets (tcp4 + tcp6 with IPV6_V6ONLY) work everywhere.
-	if ln6, err := net.Listen("tcp6", fmt.Sprintf("[::]:%d", a.Port)); err == nil {
-		listeners = append(listeners, ln6)
 	}
 	// View-only mode is enforced once, in front of every handler, so a new
 	// endpoint cannot forget the check. Authentication still runs first so an
@@ -1068,6 +1078,75 @@ func lanIP() string {
 	return "127.0.0.1"
 }
 
+// listen opens the agent's sockets: every interface by default, or only the
+// address given with --bind (for example 127.0.0.1 when guests come in
+// through the relay or an SSH tunnel, or one LAN address on a multi-homed
+// machine).
+func (a *Agent) listen() ([]net.Listener, error) {
+	port := strconv.Itoa(a.Port)
+	if a.Bind != "" {
+		ip := net.ParseIP(a.Bind)
+		if ip == nil {
+			return nil, fmt.Errorf("--bind needs an IP address, got %q", a.Bind)
+		}
+		network := "tcp4"
+		if ip.To4() == nil {
+			network = "tcp6"
+		}
+		ln, err := net.Listen(network, net.JoinHostPort(ip.String(), port))
+		if err != nil {
+			return nil, err
+		}
+		return []net.Listener{ln}, nil
+	}
+	ln4, err := net.Listen("tcp4", "0.0.0.0:"+port)
+	if err != nil {
+		return nil, err
+	}
+	listeners := []net.Listener{ln4}
+	// Listen on IPv6 separately. A single ":port" listener asks for a
+	// dual-stack socket, and macOS 26 completes the TCP handshake for LAN
+	// IPv4 clients on that socket without ever delivering them to accept().
+	// Two explicit sockets (tcp4 + tcp6 with IPV6_V6ONLY) work everywhere.
+	if ln6, err := net.Listen("tcp6", "[::]:"+port); err == nil {
+		listeners = append(listeners, ln6)
+	}
+	return listeners, nil
+}
+
+// maxInboxBytes is the total size the inbox may reach before uploads are
+// refused.
+const maxInboxBytes = 8 << 30
+
+// dirSize adds up the regular files below dir.
+func dirSize(dir string) int64 {
+	var total int64
+	_ = filepath.WalkDir(dir, func(_ string, entry os.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return nil
+		}
+		if info, err := entry.Info(); err == nil && info.Mode().IsRegular() {
+			total += info.Size()
+		}
+		return nil
+	})
+	return total
+}
+
+// WaylandSession reports whether this Linux desktop runs Wayland, where the
+// X11 screen capture and input injection the agent uses do not work.
+func WaylandSession() bool {
+	return runtime.GOOS == "linux" &&
+		(strings.EqualFold(os.Getenv("XDG_SESSION_TYPE"), "wayland") ||
+			(os.Getenv("WAYLAND_DISPLAY") != "" && os.Getenv("DISPLAY") == ""))
+}
+
+// LookupPublicIP controls whether a new agent asks a public service
+// (api.ipify.org) for this machine's internet address. It is only used to
+// show a WAN address and to name it in the self-signed certificate; set it
+// to false (office-rdp --no-public-ip) to make no outside request at all.
+var LookupPublicIP = true
+
 func wanIP() string {
 	client := &http.Client{Timeout: 3 * time.Second}
 	resp, err := client.Get("https://api.ipify.org")
@@ -1075,9 +1154,17 @@ func wanIP() string {
 		return ""
 	}
 	defer resp.Body.Close()
-	buf := make([]byte, 64)
-	n, _ := resp.Body.Read(buf)
-	return string(buf[:n])
+	if resp.StatusCode != http.StatusOK {
+		return ""
+	}
+	buf, _ := io.ReadAll(io.LimitReader(resp.Body, 64))
+	// The answer ends up in /info, the console and a certificate: accept an
+	// address and nothing else.
+	ip := net.ParseIP(strings.TrimSpace(string(buf)))
+	if ip == nil {
+		return ""
+	}
+	return ip.String()
 }
 
 // GetClipboard returns the host clipboard.

@@ -157,8 +157,18 @@ func (t *tunnel) send(req tunnelRequest) error {
 	}
 	t.writeMu.Lock()
 	defer t.writeMu.Unlock()
-	return t.ws.WriteMessage(websocket.TextMessage, data)
+	// A host whose connection stalled must not hang the guests that are
+	// waiting on this lock; the failed write tears the tunnel down.
+	_ = t.ws.SetWriteDeadline(time.Now().Add(tunnelWriteTimeout))
+	if err := t.ws.WriteMessage(websocket.TextMessage, data); err != nil {
+		go t.close()
+		return err
+	}
+	return nil
 }
+
+// tunnelWriteTimeout bounds one write to a host.
+const tunnelWriteTimeout = 15 * time.Second
 
 var tunnelSeq uint64
 
@@ -426,11 +436,7 @@ func (s *Server) proxyTo(w http.ResponseWriter, r *http.Request, peerID, tail, c
 	}()
 
 	headers := copyHeaders(r.Header, requestHeaders)
-	clientHost, _, _ := net.SplitHostPort(r.RemoteAddr)
-	if clientHost == "" {
-		clientHost = r.RemoteAddr
-	}
-	headers["X-Forwarded-For"] = clientHost
+	headers["X-Forwarded-For"] = clientIP(r)
 	req := tunnelRequest{
 		ID:      id,
 		Method:  r.Method,
@@ -533,6 +539,11 @@ func (s *Server) proxyStream(w http.ResponseWriter, r *http.Request, t *tunnel,
 				}
 			case "end":
 				cancelled = true
+				if frame.Error != "" && !started {
+					// The host could not even start: say so instead of
+					// answering 200 with an empty body.
+					http.Error(w, frame.Error, http.StatusBadGateway)
+				}
 				return
 			default:
 				if frame.Error != "" && !started {
@@ -546,6 +557,15 @@ func (s *Server) proxyStream(w http.ResponseWriter, r *http.Request, t *tunnel,
 			cancelled = true
 			t.cancel(id)
 			return
+		case <-t.closed:
+			// The host went away mid-transfer. Break the response so the
+			// guest sees a failed download, not a short file that looks whole.
+			cancelled = true
+			if !started {
+				http.Error(w, "host disconnected", http.StatusBadGateway)
+				return
+			}
+			panic(http.ErrAbortHandler)
 		case <-time.After(2 * time.Minute):
 			cancelled = true
 			t.cancel(id)
@@ -570,19 +590,28 @@ func (s *Server) proxyStream(w http.ResponseWriter, r *http.Request, t *tunnel,
 // Expires date never contains one, so splitting on ";" is safe.
 func scopeSetCookie(raw, prefix string) string {
 	parts := strings.Split(raw, ";")
-	for i, part := range parts {
+	kept := parts[:1] // name=value
+	path := ""
+	for _, part := range parts[1:] {
 		trimmed := strings.TrimSpace(part)
-		if !strings.HasPrefix(strings.ToLower(trimmed), "path=") {
-			continue
+		lower := strings.ToLower(trimmed)
+		switch {
+		case strings.HasPrefix(lower, "path="):
+			// Browsers honour the last Path attribute, so every one of them
+			// is taken out and exactly one is written back.
+			path = strings.TrimSpace(trimmed[len("path="):])
+		case lower == "path":
+			path = ""
+		case strings.HasPrefix(lower, "domain=") || lower == "domain":
+			// A Domain attribute would widen the cookie to sibling hosts.
+		default:
+			kept = append(kept, part)
 		}
-		value := strings.TrimSpace(trimmed[len("path="):])
-		if value == "" || value == "/" {
-			parts[i] = " Path=" + prefix + "/"
-			return strings.Join(parts, ";")
-		}
-		return raw
 	}
-	return raw
+	if path != prefix && !strings.HasPrefix(path, prefix+"/") {
+		path = prefix + "/"
+	}
+	return strings.Join(kept, ";") + "; Path=" + path
 }
 
 // cancel asks the host to abandon a request.
@@ -655,11 +684,7 @@ func (s *Server) proxyWebSocket(w http.ResponseWriter, r *http.Request, t *tunne
 	}()
 
 	headers := copyHeaders(r.Header, requestHeaders)
-	clientHost, _, _ := net.SplitHostPort(r.RemoteAddr)
-	if clientHost == "" {
-		clientHost = r.RemoteAddr
-	}
-	headers["X-Forwarded-For"] = clientHost
+	headers["X-Forwarded-For"] = clientIP(r)
 	if err := t.send(tunnelRequest{ID: id, Method: http.MethodGet, Path: tail,
 		Query: r.URL.RawQuery, Headers: headers, WS: true}); err != nil {
 		http.Error(w, "relay send failed", http.StatusBadGateway)

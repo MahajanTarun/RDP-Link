@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/eminentailabs/office-rdp/core/peerauth"
@@ -715,10 +716,25 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func clientIP(r *http.Request) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
-		return r.RemoteAddr
+		host = r.RemoteAddr
+	}
+	// Behind a reverse proxy on this machine (Caddy, nginx) every client
+	// arrives from loopback, which would put them all in one rate-limit
+	// bucket. With --trust-proxy the address the proxy appended is used. Only
+	// the last entry is the proxy's own; earlier ones are client-supplied.
+	if trustProxy.Load() {
+		if ip := net.ParseIP(host); ip != nil && ip.IsLoopback() {
+			entries := strings.Split(r.Header.Get("X-Forwarded-For"), ",")
+			if last := strings.TrimSpace(entries[len(entries)-1]); net.ParseIP(last) != nil {
+				return last
+			}
+		}
 	}
 	return host
 }
+
+// trustProxy is set by Options.TrustProxy.
+var trustProxy atomic.Bool
 
 // Run starts the HTTP server.
 func Run(addr string) error { return RunOptions(addr, "", "", "") }
@@ -738,6 +754,9 @@ func RunOptionsWithAdmin(addr, certFile, keyFile, publicURL, adminToken string) 
 
 // Options configures a rendezvous/relay server.
 type Options struct {
+	// TrustProxy takes client addresses from X-Forwarded-For when the
+	// connection comes from a reverse proxy on this machine.
+	TrustProxy bool
 	Addr       string
 	CertFile   string
 	KeyFile    string
@@ -792,13 +811,16 @@ func RunWith(o Options) error {
 	} else {
 		go s.savePinsLoop()
 	}
+	trustProxy.Store(o.TrustProxy)
 	server := &http.Server{
 		Addr:              o.Addr,
 		Handler:           s,
 		ReadHeaderTimeout: 10 * time.Second,
-		ReadTimeout:       30 * time.Second,
-		WriteTimeout:      0, // streamed audio/MJPEG responses are long-lived
-		IdleTimeout:       120 * time.Second,
+		// Long enough for a 32 MiB upload on a slow uplink; headers have
+		// their own, much shorter limit above.
+		ReadTimeout:  5 * time.Minute,
+		WriteTimeout: 0, // streamed audio/MJPEG responses are long-lived
+		IdleTimeout:  120 * time.Second,
 	}
 	// #nosec G102 -- the rendezvous server is intentionally reachable on its listen address.
 	if o.CertFile != "" && o.KeyFile != "" {

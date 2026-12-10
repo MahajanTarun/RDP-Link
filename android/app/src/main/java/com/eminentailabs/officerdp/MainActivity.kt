@@ -131,6 +131,17 @@ class MainActivity : Activity() {
             toast("Turn on RDP Link in this list")
         }
         findViewById<Button>(R.id.setupBtn).setOnClickListener { showSetup() }
+        findViewById<Button>(R.id.inboxClear).setOnClickListener {
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Clear received files?")
+                .setMessage("Files sent to this device by connected devices are deleted. This cannot be undone.")
+                .setPositiveButton("Clear") { _, _ ->
+                    HostService.clearInbox(this)
+                    showInbox()
+                }
+                .setNegativeButton("Cancel", null)
+                .show()
+        }
 
         val appearance = findViewById<Button>(R.id.appearanceBtn)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -638,8 +649,20 @@ class MainActivity : Activity() {
         super.onPause()
     }
 
+    /** Settings row: how much the guests' uploads use, of the allowed total. */
+    private fun showInbox() {
+        val used = HostService.inboxSize(this)
+        val limit = HostService.INBOX_MAX_BYTES
+        findViewById<TextView>(R.id.inboxInfo).text =
+            if (used == 0L) "None. Up to ${android.text.format.Formatter.formatShortFileSize(this, limit)} is kept; the oldest files are removed first."
+            else "${android.text.format.Formatter.formatShortFileSize(this, used)} of " +
+                "${android.text.format.Formatter.formatShortFileSize(this, limit)} used"
+        findViewById<Button>(R.id.inboxClear).isEnabled = used > 0L
+    }
+
     override fun onResume() {
         super.onResume()
+        showInbox()
         sharing = isHostRunning()
         showState()
         // The accessibility service can bind a moment after the activity

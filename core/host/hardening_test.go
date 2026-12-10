@@ -180,3 +180,44 @@ func TestStalledRequestBodyIsCutOff(t *testing.T) {
 		t.Fatalf("stalled connection was not closed by the host: %v", err)
 	}
 }
+
+func TestBindLimitsTheListenerToOneAddress(t *testing.T) {
+	a := New("123", "host", "secret", 18135)
+	a.Bind = "127.0.0.1"
+	listeners, err := a.listen()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listeners[0].Close()
+	if len(listeners) != 1 || !strings.HasPrefix(listeners[0].Addr().String(), "127.0.0.1:") {
+		t.Fatalf("bound to %v", listeners[0].Addr())
+	}
+	a.Bind = "not-an-ip"
+	if _, err := a.listen(); err == nil {
+		t.Fatal("a bind value that is not an address must be refused")
+	}
+}
+
+func TestInputNeedsPost(t *testing.T) {
+	startAgent(t, 18136)
+	req, _ := http.NewRequest(http.MethodGet, "http://127.0.0.1:18136/input", nil)
+	req.Header.Set("X-Office-Password", "secret")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusMethodNotAllowed {
+		t.Fatalf("GET /input: %d", resp.StatusCode)
+	}
+}
+
+func TestDirSizeCountsNestedFiles(t *testing.T) {
+	dir := t.TempDir()
+	_ = os.MkdirAll(dir+"/recordings", 0o700)
+	_ = os.WriteFile(dir+"/a", make([]byte, 100), 0o600)
+	_ = os.WriteFile(dir+"/recordings/b", make([]byte, 50), 0o600)
+	if got := dirSize(dir); got != 150 {
+		t.Fatalf("dirSize = %d", got)
+	}
+}

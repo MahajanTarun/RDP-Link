@@ -122,16 +122,34 @@ def _password(args, prompt=False):
 
 
 _pinned_hosts = set()
+# The rendezvous server and its relay are other machines than the host the
+# fingerprint was given for: they are verified by their CA chain, never by
+# (and never against) the host's pin.
+_unpinned_hosts = set()
+
+
+def _netloc(url):
+    return urllib.parse.urlsplit(url or "").netloc.lower()
+
+
+def _never_pin(url):
+    if _netloc(url):
+        _unpinned_hosts.add(_netloc(url))
 
 
 def _pin_tls(url):
-    """Trust a self-signed host once, by its pinned certificate fingerprint."""
+    """Trust a self-signed host once, by its pinned certificate fingerprint.
+
+    Only the host named on the command line is pinned.
+    """
     fingerprint = os.environ.get("RDPLINK_TLS_FINGERPRINT", "").strip()
     parts = urllib.parse.urlsplit(url)
-    if not fingerprint or parts.scheme != "https" or parts.netloc in _pinned_hosts:
+    netloc = parts.netloc.lower()
+    if (not fingerprint or parts.scheme != "https" or netloc in _pinned_hosts
+            or netloc in _unpinned_hosts):
         return
     hostauth.install_pin(url, fingerprint)
-    _pinned_hosts.add(parts.netloc)
+    _pinned_hosts.add(netloc)
 
 
 def _request(url, password="", method="GET", body=None, timeout=15):
@@ -158,6 +176,7 @@ def _normalise_target(target, rendezvous):
         if not rendezvous:
             raise ValueError("a 9-digit peer ID needs --rendezvous")
         url = rendezvous.rstrip("/") + "/resolve?peerId=" + digits
+        _never_pin(url)
         _, _, raw = _request(url, timeout=10)
         info = json.loads(raw.decode() or "{}")
         addr = str(info.get("addr") or "").strip()
@@ -171,6 +190,8 @@ def _normalise_target(target, rendezvous):
                 pass
         relay = str(info.get("url") or "").strip()
         if relay:
+            # TLS ends at the relay, so the host's pin cannot apply to it.
+            _never_pin(relay)
             return relay.rstrip("/")
         if addr:
             return "http://" + addr
@@ -305,7 +326,7 @@ def cmd_share(args):
         argv.append("--relay-insecure")
     if args.relay_ca:
         argv += ["--relay-ca", args.relay_ca]
-    if args.password_file:
+    if args.password_file and not args.password:
         argv += ["--password-file", args.password_file]
 
     if not args.password:
@@ -319,24 +340,60 @@ def cmd_share(args):
 
     # Keep the password off the process list: write it to a 0600 file, let the
     # agent read it at startup, and remove the file when the host exits.
+    import signal
     import tempfile
+    # mkstemp already creates the file for the owner only (0600 on POSIX, the
+    # user's private temp directory on Windows).
     handle, path = tempfile.mkstemp(prefix="rdplink-cli-", suffix=".pw")
+    process = None
+    previous = None
     try:
-        os.fchmod(handle, 0o600)
-        os.write(handle, args.password.encode())
-        os.close(handle)
+        try:
+            if hasattr(os, "fchmod"):            # not on Windows before 3.13
+                os.fchmod(handle, 0o600)
+            os.write(handle, args.password.encode())
+        finally:
+            os.close(handle)
         argv += ["--password-file", path]
         print("Starting headless host:", " ".join(argv), file=sys.stderr)
+        # A plain `kill` must also stop the host and remove the file.
+        try:
+            previous = signal.signal(signal.SIGTERM, _raise_interrupt)
+        except ValueError:                       # not the main thread
+            previous = None
         process = subprocess.Popen(argv)
         return process.wait()
+    except KeyboardInterrupt:
+        return _stop_child(process)
     except OSError as exc:
         print(f"error: cannot start host: {exc}", file=sys.stderr)
         return 1
     finally:
+        if previous is not None:
+            signal.signal(signal.SIGTERM, previous)
         try:
             os.unlink(path)
         except OSError:
             pass
+
+
+def _raise_interrupt(signum, frame):
+    raise KeyboardInterrupt
+
+
+def _stop_child(process):
+    """End and reap the host after Ctrl-C or SIGTERM; returns 130."""
+    if process is None:
+        return 130
+    try:
+        process.terminate()
+        process.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait()
+    except OSError:
+        pass
+    return 130
 
 
 def cmd_delegate(args, flag):
@@ -365,12 +422,14 @@ def _looks_like_link_target(target):
 def cmd_connect(args, target):
     from .profiles import ProfileStore
 
-    store = ProfileStore()
+    # Only a lookup: most targets are not profile names, so nothing is written.
+    store = ProfileStore(readonly=True)
     profile = next((p for p in store.profiles
                     if p["name"].lower() == target.lower() or p["id"] == target),
                    None)
     if profile and not _looks_like_link_target(target):
         from .connection import HeadlessApp
+        store.prepare()                  # log directory and askpass helper
         return HeadlessApp().connect_and_wait(profile)
     return cmd_link(args, target)
 
@@ -525,8 +584,15 @@ def _open_viewer(base, password):
     except Exception as exc:  # pragma: no cover - packaging issue
         print(f"error: viewer unavailable: {exc}", file=sys.stderr)
         return -1
+    if _netloc(base) in _unpinned_hosts:
+        # The viewer inherits the environment; the pin is not for this URL.
+        os.environ.pop("RDPLINK_TLS_FINGERPRINT", None)
     used_browser, argv = open_viewer(base, password or None)
-    print("viewer: launched" + (" (browser fallback)" if used_browser else ""))
+    if used_browser:
+        # The password is never put in a URL: the page asks for it.
+        print("viewer: opened in the browser; enter the access password there")
+    else:
+        print("viewer: launched")
     return 1
 
 
@@ -670,7 +736,7 @@ def cmd_uninstall_cli(args):
 def cmd_list(args):
     from .profiles import ProfileStore
     from .connection import ConnectionController
-    store = ProfileStore()
+    store = ProfileStore(readonly=True)
     ctl = ConnectionController(None)
     for profile in store.profiles:
         mark = "*" if ctl.is_active(profile["id"]) else " "

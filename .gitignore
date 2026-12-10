@@ -1,25 +1,31 @@
-# Python
-__pycache__/
+# Build output
+/dist/
+/.build/
+/office-rdp
+/office-rdp.exe
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/local.properties
+/android/app/officerdp.keystore
+/android/app/libs/mobile.aar
+/android/app/libs/mobile-sources.jar
+/android/.kotlin/
+/app/build/
+/app/dist/
+**/__pycache__/
 *.pyc
-*.pyo
 .pytest_cache/
-
-# Build artifacts
-build/
-dist/
-*.spec
-*.app/
-*.dmg
-
-# Icons (generated)
-assets/icon.iconset/
+.gradle/
+packaging/windows/optional-launcher.nsh
+*.keystore
+# Signing material in any other container.
+*.jks
+*.p12
+*.pfx
+*.mobileprovision
+/wsprobe
 
 # OS noise
 .DS_Store
 Thumbs.db
-
-# Local test scratch
-/tmp/
-
-# Go/PyInstaller build cache
-.build/

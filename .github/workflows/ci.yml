@@ -54,8 +54,9 @@ jobs:
           go-version-file: go.mod
       - name: Install scanners
         run: |
-          go install github.com/securego/gosec/v2/cmd/gosec@latest
-          go install golang.org/x/vuln/cmd/govulncheck@latest
+          # Pinned: a tool that changes under us must not change what CI accepts.
+          go install github.com/securego/gosec/v2/cmd/gosec@v2.30.0
+          go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
       - name: Run security scans
         run: bash scripts/security-scan.sh
 
@@ -156,8 +157,11 @@ jobs:
       - name: Install NDK and gomobile
         run: |
           sdkmanager --install "ndk;29.0.14206865"
-          go install golang.org/x/mobile/cmd/gomobile@latest
-          go install golang.org/x/mobile/cmd/gobind@latest
+          # The version go.mod pins, so the binding generator matches the
+          # golang.org/x/mobile runtime that is linked into the AAR.
+          MOBILE="$(go list -m -f '{{.Version}}' golang.org/x/mobile)"
+          go install "golang.org/x/mobile/cmd/gomobile@$MOBILE"
+          go install "golang.org/x/mobile/cmd/gobind@$MOBILE"
       - name: Build Go core AAR
         run: |
           export PATH="$(go env GOPATH)/bin:$PATH"

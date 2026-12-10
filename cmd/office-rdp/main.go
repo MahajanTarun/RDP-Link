@@ -13,6 +13,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -65,6 +66,8 @@ func main() {
 	install := flag.Bool("install-service", false, "install host agent as user service")
 	displays := flag.Bool("displays", false, "list available displays as index")
 	port := flag.Int("port", 8088, "host agent HTTP port")
+	bind := flag.String("bind", "", "listen on this local IP address only (default: every interface)")
+	noPublicIP := flag.Bool("no-public-ip", false, "do not ask api.ipify.org for this machine's public address")
 	display := flag.Int("display", 0, "display index to capture")
 	record := flag.String("record", "", "record session to file (H.264)")
 	password := flag.String("password", "", "unattended password")
@@ -183,12 +186,18 @@ func main() {
 			_ = os.Chmod(path, 0o600)
 			fmt.Println("Generated access password saved to:", path)
 		}
+		host.LookupPublicIP = !*noPublicIP
 		ag := host.New(id.Formatted(), id.Alias, pw, *port)
+		ag.Bind = *bind
 		if *parentPID > 0 {
 			go exitWithParent(*parentPID)
 		}
 		if !*testPattern && !host.ScreenAllowed() {
 			fmt.Fprintln(os.Stderr, "screen: Screen Recording is not allowed; guests will see a blank desktop")
+		}
+		if !*testPattern && host.WaylandSession() {
+			fmt.Fprintln(os.Stderr, "screen: this is a Wayland session; RDP Link captures and controls X11 only. "+
+				"Guests will see a test pattern. Log in with \"Ubuntu on Xorg\" to share this desktop.")
 		}
 		ag.SetReadOnly(*readOnly)
 		ag.TestPattern = *testPattern
@@ -391,6 +400,13 @@ func main() {
 				os.Exit(1)
 			}
 		}
+		// The address may come from the rendezvous. Only ever hand a plain
+		// web address to the operating system's opener.
+		if u, err := url.Parse(target); err != nil || u.Host == "" || u.User != nil ||
+			(u.Scheme != "http" && u.Scheme != "https") {
+			fmt.Fprintln(os.Stderr, "connect: refusing to open an address that is not http(s):", strconv.Quote(target))
+			os.Exit(1)
+		}
 		fmt.Println("Opening:", target)
 		if err := openBrowser(target); err != nil {
 			fmt.Fprintln(os.Stderr, "open browser:", err)
@@ -430,6 +446,9 @@ func main() {
 		fmt.Println("Alias:", id.Alias)
 		n := screenshot.NumActiveDisplays()
 		fmt.Printf("Displays: %d\n", n)
+		if host.WaylandSession() {
+			fmt.Println("Session: FAIL - Wayland; screen capture and input need an X11 (Xorg) session")
+		}
 		stream, err := mediadevices.GetDisplayMedia(mediadevices.MediaStreamConstraints{
 			Video: func(c *mediadevices.MediaTrackConstraints) {},
 		})
@@ -494,12 +513,12 @@ func main() {
 <plist version="1.0"><dict>
 <key>Label</key><string>com.eminentailabs.officerdp</string>
 <key>ProgramArguments</key><array>
-<string>%s</string><string>--host</string><string>--port</string><string>8088</string>
+<string>%s</string><string>--host</string><string>--port</string><string>%d</string>
 <string>--password-file</string><string>%s</string>
 </array>
 <key>RunAtLoad</key><true/>
 <key>KeepAlive</key><true/>
-</dict></plist>`, html.EscapeString(exe), html.EscapeString(servicePasswordPath()))
+</dict></plist>`, html.EscapeString(exe), *port, html.EscapeString(servicePasswordPath()))
 			// Fixed user LaunchAgents path; password comes from a 0600 file.
 			if err := os.WriteFile(path, []byte(content), 0o600); err != nil { // #nosec G306 G703
 				fmt.Fprintln(os.Stderr, "install:", err)
@@ -518,11 +537,11 @@ func main() {
 			content := fmt.Sprintf(`[Unit]
 Description=RDP Link host agent
 [Service]
-ExecStart=%s --host --port 8088 --password-file %s
+ExecStart=%s --host --port %d --password-file %s
 Restart=always
 [Install]
 WantedBy=default.target
-`, exe, servicePasswordPath())
+`, systemdQuote(exe), *port, systemdQuote(servicePasswordPath()))
 			// Fixed systemd user unit path; password comes from a 0600 file.
 			if err := os.WriteFile(path, []byte(content), 0o600); err != nil { // #nosec G306 G703
 				fmt.Fprintln(os.Stderr, "install:", err)
@@ -546,6 +565,16 @@ WantedBy=default.target
 	// default: print id
 	fmt.Printf("My ID: %s  (alias: %s)\n", id.Formatted(), id.Alias)
 	fmt.Println("Use --help for commands.")
+}
+
+// systemdQuote quotes one ExecStart argument, so a path with spaces stays one
+// argument and "%" or "$" are not expanded by systemd.
+func systemdQuote(arg string) string {
+	arg = strings.ReplaceAll(arg, `\`, `\\`)
+	arg = strings.ReplaceAll(arg, `"`, `\"`)
+	arg = strings.ReplaceAll(arg, "%", "%%")
+	arg = strings.ReplaceAll(arg, "$", "$$")
+	return `"` + arg + `"`
 }
 
 // servicePasswordPath is where the unattended password is stored.

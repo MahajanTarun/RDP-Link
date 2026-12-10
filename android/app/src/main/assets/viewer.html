@@ -12,19 +12,24 @@
     --primary-hover: #4096ff;
     --primary-active: #0958d9;
     --primary-bg: #e6f4ff;
+    /* White text needs 4.5:1: #1677ff only reaches 4.1:1. */
+    --primary-solid: #1668dc;
+    --link: #0958d9;
+    --bg-subtle: #fafafa;
+    --bg-stage: #f0f0f0;
     --bg-layout: #f5f5f5;
     --bg-container: #ffffff;
     --text: rgba(0, 0, 0, 0.88);
     --text-secondary: rgba(0, 0, 0, 0.65);
-    --text-tertiary: rgba(0, 0, 0, 0.45);
+    --text-tertiary: rgba(0, 0, 0, 0.62);
     --border: #d9d9d9;
     --border-secondary: #f0f0f0;
     --fill-secondary: rgba(0, 0, 0, 0.06);
     --success: #52c41a;
-    --success-text: #389e0d;
+    --success-text: #237804;
     --success-bg: #f6ffed;
     --success-border: #b7eb8f;
-    --warning-text: #d48806;
+    --warning-text: #874d00;
     --warning-bg: #fffbe6;
     --warning-border: #ffe58f;
     --error: #ff4d4f;
@@ -40,11 +45,17 @@
   }
   [data-theme="dark"] {
     color-scheme: dark;
+    --link: #69b1ff;
+    --bg-subtle: #262626;
+    --bg-stage: #0a0a0a;
+    --success-text: #73d13d;
+    --warning-text: #e8b339;
+    --error-text: #ff7875;
     --bg-layout: #141414;
     --bg-container: #1f1f1f;
     --text: rgba(255, 255, 255, 0.88);
     --text-secondary: rgba(255, 255, 255, 0.65);
-    --text-tertiary: rgba(255, 255, 255, 0.45);
+    --text-tertiary: rgba(255, 255, 255, 0.6);
     --border: #424242;
     --border-secondary: #303030;
     --fill-secondary: rgba(255, 255, 255, 0.08);
@@ -79,7 +90,7 @@
   #status {
     font-size: 13px; color: var(--text-secondary); padding: 1px 8px;
     border: 1px solid var(--border-secondary); border-radius: 4px;
-    background: #fafafa; white-space: nowrap;
+    background: var(--bg-subtle); white-space: nowrap;
   }
   #status.live { color: var(--success-text); background: var(--success-bg);
                  border-color: var(--success-border); }
@@ -98,15 +109,20 @@
   }
   button:hover { color: var(--primary-hover); border-color: var(--primary-hover); }
   button:active { color: var(--primary-active); border-color: var(--primary-active); }
-  button.primary { color: #fff; background: var(--primary); border-color: var(--primary);
+  button.primary { color: #fff; background: var(--primary-solid); border-color: var(--primary-solid);
                    box-shadow: 0 2px 0 rgba(5, 145, 255, 0.1); }
   button.primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
   button.primary:active { background: var(--primary-active); border-color: var(--primary-active); }
-  button:disabled { color: var(--text-tertiary); background: rgba(0, 0, 0, 0.04);
+  button:disabled { color: var(--text-tertiary); background: var(--fill-secondary);
                     border-color: var(--border); box-shadow: none; cursor: not-allowed; }
+  /* Keyboard focus is always visible, in both themes. */
+  :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  [data-theme="dark"] :focus-visible { outline-color: #69b1ff; }
+  #center:focus-visible { outline-offset: -3px; outline-width: 3px; }
+  #center:focus:not(:focus-visible) { outline: none; }
 
   #stage {
-    position: relative; flex: 1; overflow: auto; background: #f0f0f0;
+    position: relative; flex: 1; overflow: auto; background: var(--bg-stage);
     touch-action: none; padding: 12px;
   }
   #stage.fill { overflow: hidden; }
@@ -119,6 +135,20 @@
     border-radius: 2px; background: #000;
     box-shadow: 0 6px 16px 0 rgba(0, 0, 0, 0.12), 0 3px 6px -4px rgba(0, 0, 0, 0.12);
   }
+
+  /* The host stopped answering: the picture on screen is old. */
+  #stage.stale #frame { filter: grayscale(1) brightness(.45); cursor: default; }
+  #lost {
+    position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 6;
+    width: min(88vw, 320px); padding: 16px; text-align: center;
+    background: var(--bg-container); color: var(--text);
+    border: 1px solid var(--warning-border); border-radius: var(--radius-lg);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, .24);
+  }
+  #lost strong { display: block; font-size: 16px; }
+  #lost span { display: block; color: var(--text-secondary); margin: 4px 0 12px; }
+  #lost .row { display: flex; gap: 8px; }
+  #lost .row button { flex: 1; height: 40px; }
 
   #overlay { position: absolute; inset: 0; display: flex; align-items: center;
              justify-content: center; background: rgba(0, 0, 0, 0.45);
@@ -142,7 +172,8 @@
   }
   .card input:hover { border-color: var(--primary-hover); }
   .card input:focus { outline: none; border-color: var(--primary);
-                      box-shadow: 0 0 0 2px rgba(5, 145, 255, 0.1); }
+                      box-shadow: 0 0 0 2px var(--primary); }
+  .code:not(.plain) input:focus { box-shadow: none; }
   .code { position: relative; }
   .cells { display: flex; gap: 3px; height: 44px; }
   .cells i { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center;
@@ -153,7 +184,7 @@
   .code input { position: absolute; inset: 0; height: 100%; opacity: 0; }
   .code.plain .cells { display: none; }
   .code.plain input { position: static; height: 40px; opacity: 1; }
-  .card .link { border: 0; background: none; box-shadow: none; color: var(--primary);
+  .card .link { border: 0; background: none; box-shadow: none; color: var(--link);
     padding: 8px 0; height: auto; min-height: 36px; font-size: 13px; }
   .card .actions { display: flex; gap: 8px; margin-top: 20px; }
   .card .actions button { flex: 1; height: 40px; }
@@ -178,7 +209,7 @@
   #serialOut {
     width: 100%; height: 110px; resize: vertical; font-family: ui-monospace, monospace;
     font-size: 12px; border: 1px solid var(--border); border-radius: var(--radius);
-    padding: 6px; background: #fafafa; color: var(--text);
+    padding: 6px; background: var(--bg-subtle); color: var(--text);
   }
   #serialIn { flex: 1; }
   #cameraImg { width: 100%; border-radius: var(--radius); border: 1px solid var(--border-secondary); }
@@ -187,7 +218,7 @@
   .seg { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
   .seg button { height: 28px; padding: 0 10px; font-size: 12px; border: 0; border-right: 1px solid var(--border); background: var(--bg-container); color: var(--text); cursor: pointer; }
   .seg button:last-child { border-right: 0; }
-  .seg button.active { background: var(--primary); color: #fff; }
+  .seg button.active { background: var(--primary-solid); color: #fff; }
   #zoomSlider { width: 120px; accent-color: var(--primary); }
   #zoomVal { font-size: 12px; color: var(--text-secondary); }
   #toast {
@@ -205,8 +236,7 @@
     border-radius: var(--radius); cursor: pointer;
   }
   #display:hover, #zoom:hover { border-color: var(--primary-hover); }
-  #display:focus, #zoom:focus { outline: none; border-color: var(--primary);
-                box-shadow: 0 0 0 2px rgba(5, 145, 255, 0.1); }
+  #display:focus, #zoom:focus { border-color: var(--primary); }
   #display[hidden] { display: none; }
 
   #keys { display: flex; gap: 8px; padding: 8px 12px; background: var(--bg-container);
@@ -234,6 +264,9 @@
   .mrow > span:first-child { min-width: 48px; color: var(--text-secondary); }
   .mrow .seg { flex: 1; } .mrow .seg button { flex: 1; height: 40px; }
   #zoomSlider { flex: 1; width: auto; min-width: 0; }
+  .hint { margin: 0; font-size: 12px; color: var(--text-secondary); }
+  kbd { font: inherit; padding: 0 4px; border: 1px solid var(--border); border-radius: 4px;
+    background: var(--bg-subtle); white-space: nowrap; }
   #notice { padding: 8px 16px; background: var(--warning-bg); color: var(--text);
     border-bottom: 1px solid var(--warning-border); font-size: 13px; flex-shrink: 0; }
   #cursor { position: fixed; width: 18px; height: 18px; margin: -9px 0 0 -9px; z-index: 5;
@@ -251,6 +284,15 @@
     #stage { padding: 0; }
     #keys button { height: 40px; min-width: 44px; }
     header { gap: 8px; }
+  }
+  /* Phones: the chip keeps the part that matters (fps or the state) and
+     wraps instead of being cut off. */
+  @media (max-width: 480px) {
+    header { gap: 6px; padding: 0 8px; }
+    header button { padding: 0 7px; }
+    header #status { overflow: visible; white-space: normal; overflow-wrap: anywhere;
+      text-align: center; line-height: 1.15; font-size: 11px; padding: 2px 5px; }
+    #status .detail { display: none; }
   }
 </style>
 </head>
@@ -278,12 +320,19 @@
     <button id="btnDevices">Devices and files</button>
     <button id="btnFull">Full screen</button>
     <button id="btnSettings">Settings</button>
+    <p class="hint">Click or Tab to the remote screen to type on it.
+      <kbd>Ctrl+Alt+Shift+K</kbd> gives the keyboard back to this page.</p>
   </div>
   <div id="notice" role="status" hidden></div>
   <div id="stage">
-    <div id="center"><img id="frame" alt="Remote screen" draggable="false" /></div>
+    <div id="center" tabindex="-1" role="application" aria-label="Remote screen. Keys typed here go to the remote device. Press Control Alt Shift K to release the keyboard."><img id="frame" alt="Remote screen" draggable="false" hidden /></div>
     <div id="cursor" hidden></div>
-    <textarea id="kbd" aria-label="Type on the remote device" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
+    <div id="lost" role="alert" hidden>
+      <strong>Connection lost</strong>
+      <span>The picture is not live. Trying to reconnect…</span>
+      <div class="row"><button class="primary" id="lostRetry">Try now</button><button id="lostEnd">Disconnect</button></div>
+    </div>
+    <textarea id="kbd" tabindex="-1" aria-label="Type on the remote device" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
     <div id="overlay">
       <div class="card">
         <h1>Connect to this device</h1>
@@ -305,7 +354,7 @@
   </div>
 
   <aside id="devices" aria-label="Devices">
-    <button class="close" id="devClose" title="Close">✕</button>
+    <button class="close" id="devClose" title="Close" aria-label="Close devices panel"><span aria-hidden="true">✕</span></button>
     <h2>Devices</h2>
     <p id="devHint">Turn features on where the screen is shared, using --audio-input, --camera-device, --serial and --forward.</p>
     <nav class="devtabs" aria-label="Device sections" style="display:flex;gap:4px;flex-wrap:wrap;margin:8px 0 4px">
@@ -358,9 +407,9 @@
         <button id="serialDisconnect">Disconnect</button>
       </div>
       <p class="muted" id="serialState">Disconnected</p>
-      <textarea id="serialOut" readonly placeholder="serial output"></textarea>
+      <textarea id="serialOut" readonly placeholder="serial output" aria-label="Serial output"></textarea>
       <div class="row" style="margin-top:8px">
-        <input id="serialIn" placeholder="type and press Enter" />
+        <input id="serialIn" placeholder="type and press Enter" aria-label="Send to serial port" />
       </div>
     </section>
 
@@ -400,30 +449,33 @@
     </section>
   </aside>
 
-  <div id="keys" hidden>
+  <div id="keys" role="toolbar" aria-label="Remote keys" hidden>
+    <button data-key="back" data-android hidden>Back</button>
+    <button data-key="androidhome" data-android hidden aria-label="Android home screen">⌂ Home</button>
+    <button data-key="recents" data-android hidden>Recents</button>
     <button data-key="escape">Esc</button>
     <button data-key="tab">Tab</button>
     <button data-key="enter">Enter</button>
     <button data-key="backspace">Backspace</button>
-    <button data-key="delete">Del</button>
-    <button data-key="up">↑</button>
-    <button data-key="down">↓</button>
-    <button data-key="left">←</button>
-    <button data-key="right">→</button>
+    <button data-key="delete" aria-label="Delete">Del</button>
+    <button data-key="up" aria-label="Arrow up">↑</button>
+    <button data-key="down" aria-label="Arrow down">↓</button>
+    <button data-key="left" aria-label="Arrow left">←</button>
+    <button data-key="right" aria-label="Arrow right">→</button>
     <button data-key="home">Home</button>
     <button data-key="end">End</button>
     <button id="btnType">Type text…</button>
   </div>
 </div>
-<div id="settingsPop" style="position:fixed;top:64px;right:16px;width:280px;background:var(--bg-container);border:1px solid var(--border-secondary);border-radius:8px;box-shadow:0 6px 16px rgba(0,0,0,.12);padding:16px;display:none;z-index:40;">
+<div id="settingsPop" role="dialog" aria-label="Viewer settings" style="position:fixed;top:64px;right:16px;width:280px;background:var(--bg-container);border:1px solid var(--border-secondary);border-radius:8px;box-shadow:0 6px 16px rgba(0,0,0,.12);padding:16px;display:none;z-index:40;">
   <h3 style="margin:0 0 12px;font-size:14px;font-weight:600">Viewer settings</h3>
   <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border-secondary)">
     <span style="font-size:13px">Dark mode</span>
-    <button id="themeToggleViewer" style="height:28px;padding:0 10px;font-size:12px">Toggle</button>
+    <button id="themeToggleViewer" aria-label="Dark mode" aria-pressed="false" style="height:28px;padding:0 10px;font-size:12px">Off</button>
   </div>
   <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border-secondary)">
     <span style="font-size:13px">Quality</span>
-    <select id="qualitySel" style="height:28px;padding:0 8px;font-size:12px;border:1px solid var(--border);border-radius:6px;background:var(--bg-container);color:var(--text)">
+    <select id="qualitySel" aria-label="Quality" style="height:28px;padding:0 8px;font-size:12px;border:1px solid var(--border);border-radius:6px;background:var(--bg-container);color:var(--text)">
       <option>Auto</option><option>High</option><option>Medium</option><option>Low</option>
     </select>
   </div>
@@ -437,6 +489,8 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const frame = $('frame'), stage = $('stage'), overlay = $('overlay');
+  // The focusable remote screen: while it has the focus, keys go to the host.
+  const remote = $('center');
   const statusEl = $('status'), errEl = $('err'), toastEl = $('toast');
   const pwInput = $('pw');
 
@@ -579,11 +633,34 @@
     return ok;
   }
 
-  function setStatus(text, kind) {
+  function setStatus(text, kind, detail) {
     document.body.classList.toggle('off', !connected);
+    remote.tabIndex = connected ? 0 : -1;   // reachable with Tab only while live
     if (!connected) closeControls();
-    statusEl.textContent = text;
+    // detail (the resolution) is dropped first when the header is narrow.
+    statusEl.textContent = '';
+    if (detail) {
+      const d = document.createElement('span');
+      d.className = 'detail'; d.textContent = detail + ' · ';
+      statusEl.appendChild(d);
+    }
+    statusEl.appendChild(document.createTextNode(text));
     statusEl.className = kind || '';
+  }
+
+  // Nothing of the remote screen may stay visible once the session is over.
+  function clearFrame() {
+    setStale(false);
+    frame.hidden = true;
+    frame.removeAttribute('src');
+    if (lastUrl) { URL.revokeObjectURL(lastUrl); lastUrl = null; }
+    etag = ''; frameW = frameH = 0; frameTimes = [];
+    frame.style.width = frame.style.height = '';
+    $('cursor').hidden = true;
+  }
+  function setStale(on) {
+    stage.classList.toggle('stale', on);
+    $('lost').hidden = !on;
   }
 
   function showOverlay(message) {
@@ -638,6 +715,8 @@
     const url = URL.createObjectURL(blob);
     frame.src = url;                 // the old picture stays until this is ready
     try { await frame.decode(); } catch (_) { URL.revokeObjectURL(url); return false; }
+    if (!connected) { URL.revokeObjectURL(url); clearFrame(); return false; }
+    frame.hidden = false;
     everConnected = true;
     if (frameW !== frame.naturalWidth || frameH !== frame.naturalHeight) {
       frameW = frame.naturalWidth; frameH = frame.naturalHeight;
@@ -648,7 +727,9 @@
     return true;
   }
 
+  let wakeRetry = null;
   async function loop() {
+    let failures = 0;
     while (connected) {
       const started = performance.now();
       let fresh = false;
@@ -660,16 +741,30 @@
           if (ok) frameTimes.push(performance.now());
         }
         lastFrameAt = Date.now();   // an unchanged screen is still a live one
+        if (failures) { failures = 0; setStale(false); }
         if (!overlay.classList.contains('hidden')) hideOverlay();
       } catch (e) {
+        if (!connected) return;
         if (e.code === 401) {
           connected = false;
           $('btnDisc').disabled = true;
+          clearFrame();
           setStatus('Disconnected', 'error');
           showOverlay(everConnected ? 'Wrong password or sharing stopped.' : '');
           return;
         }
+        failures++;
         setStatus('Reconnecting…', 'warn');
+        // One hiccup is not worth a banner; a second failure means the
+        // picture is old and must not look live.
+        if (failures >= 2) setStale(true);
+        // Back off instead of hammering a host that is gone; "Try now"
+        // cuts the wait short.
+        await new Promise((r) => {
+          const t = setTimeout(r, Math.min(500 * failures, 3000));
+          wakeRetry = () => { clearTimeout(t); r(); };
+        });
+        wakeRetry = null;
       }
       // The host answers as soon as the picture changes, so ask again at once.
       // Pause only for an older host, or after an error.
@@ -683,7 +778,7 @@
     const cutoff = performance.now() - 2000;
     frameTimes = frameTimes.filter((t) => t >= cutoff);
     const fps = Math.round(frameTimes.length / 2);
-    setStatus(`${frameW}×${frameH} · ${fps} fps`, 'live');
+    setStatus(`${fps} fps`, 'live', `${frameW}×${frameH}`);
   }, 1000);
 
   async function connect() {
@@ -732,6 +827,11 @@
         showNotice(/accessibility/i.test(why)
           ? 'View only. On the device you are controlling, allow RDP Link under Accessibility, then try again.'
           : 'View only. The other device does not allow control.');
+      } else if (res && res.status === 409) {
+        // The host cannot place the pointer (e.g. only one app is shared).
+        const why = (await res.text()).trim();
+        inputQueue.length = 0;
+        showNotice('Not sent: ' + (why || 'the other device cannot place the pointer right now.'));
       } else if (res && res.ok) showNotice('');
       else if (!res || !res.ok) showNotice('The last action was not received. Try again.');
     }
@@ -750,6 +850,10 @@
       if (!res.ok) return;
       const info = await res.json();
       if (info.platform === 'android' && !touchChosen) $('touchMode').value = 'direct';
+      hostKeys = Array.isArray(info.keys) ? info.keys : [];
+      document.querySelectorAll('#keys [data-android]').forEach((b) => {
+        b.hidden = info.platform !== 'android';
+      });
       if (info.input === false) {
         showNotice('View only. On the device you are controlling, allow RDP Link under Accessibility.');
       }
@@ -796,6 +900,8 @@
 
   frame.addEventListener('mousedown', (ev) => {
     ev.preventDefault();
+    // Clicking the remote screen sends the keyboard there too.
+    if (document.activeElement !== kbd) remote.focus({ preventScroll: true });
     const p = toRemote(ev);
     // Press and release are separate events so dragging (selecting text,
     // moving a window, drawing) works instead of only clicking.
@@ -952,21 +1058,102 @@
     ArrowLeft: 'left', ArrowRight: 'right', ' ': 'space'
   };
 
+  // What the host says it understands beyond plain keys (see /info):
+  // 'mods' = key events with "mods":["ctrl","alt","shift"], 'fn' = f1..f12.
+  let hostKeys = [];
+  let warnedKeys = false, pasteKey = false;
+  const isMac = /Mac|iPhone|iPad/.test(navigator.platform || '');
+  const FKEY = /^F([1-9]|1[0-2])$/;
+  const NOT_A_KEY = /^(Control|Alt|Shift|Meta|AltGraph|CapsLock|NumLock|ScrollLock|OS|Fn|Dead|Process|Unidentified)$/;
+
+  function comboKey(ev) {
+    if (SPECIAL[ev.key]) return SPECIAL[ev.key];
+    if (FKEY.test(ev.key)) return ev.key.toLowerCase();
+    // With Alt held the Mac reports the composed character, so the physical
+    // key is used there; otherwise the layout's own letter.
+    if (ev.key.length === 1 && !ev.altKey) return ev.key.toLowerCase();
+    const m = /^(?:Key([A-Z])|Digit(\d))$/.exec(ev.code || '');
+    return m ? (m[1] || m[2]).toLowerCase() : '';
+  }
+  function sendKey(ev, name) {
+    const out = { type: 'key', key: name };
+    if (hostKeys.includes('mods')) {
+      const mods = [];
+      if (ev.ctrlKey) mods.push('ctrl');
+      if (ev.altKey) mods.push('alt');
+      if (ev.shiftKey) mods.push('shift');
+      if (mods.length) out.mods = mods;
+    }
+    send(out);
+  }
+  // The way out for keyboard users: while the remote screen has the focus
+  // every key, Tab included, goes to the other device.
+  function releaseKeyboard() {
+    kbd.blur();
+    $('btnKeys').focus();
+    toast('Keyboard released. Tab moves between the controls again.');
+  }
+  remote.addEventListener('focus', () => {
+    if (connected && remote.matches(':focus-visible')) {
+      toast('Typing goes to the remote device. Ctrl+Alt+Shift+K releases the keyboard.');
+    }
+  });
+
   document.addEventListener('keydown', (ev) => {
     if (!connected || ev.target === pwInput) return;
-    if (ev.target === kbd) {
+    const onKbd = ev.target === kbd;
+    const captured = onKbd || ev.target === remote;
+    if (captured && ev.ctrlKey && ev.altKey && ev.shiftKey && ev.code === 'KeyK') {
+      ev.preventDefault();
+      releaseKeyboard();
+      return;
+    }
+    // Only the remote screen, or a page with nothing focused, forwards keys:
+    // buttons, fields and menus keep theirs.
+    if (!captured && ev.target !== document.body && ev.target !== document.documentElement) return;
+    if (ev.isComposing || NOT_A_KEY.test(ev.key)) return;
+    if (ev.metaKey) return;            // Cmd/Win shortcuts belong to this computer
+
+    // AltGr (and Option on a Mac) types characters such as @ € { }: those
+    // are text, not shortcuts.
+    const altGr = !!(ev.getModifierState && ev.getModifierState('AltGraph'));
+    const typesChar = ev.key.length === 1 && (altGr || (isMac && ev.altKey && !ev.ctrlKey));
+    const combo = (ev.ctrlKey || ev.altKey) && !typesChar;
+    const fkey = FKEY.test(ev.key);
+    if (combo || fkey) {
+      if (!captured) return;           // nothing focused: keep browser shortcuts
+      if (ev.ctrlKey && !ev.altKey && !ev.shiftKey && ev.key.toLowerCase() === 'v') {
+        // The paste event sends this computer's clipboard, then pastes there.
+        pasteKey = !onKbd;
+        return;
+      }
+      const name = comboKey(ev);
+      if ((combo && !hostKeys.includes('mods')) || (fkey && !hostKeys.includes('fn')) || !name) {
+        if (!warnedKeys) {
+          warnedKeys = true;
+          toast(fkey && !combo ? 'This device cannot receive function keys.'
+                               : 'This device cannot receive Ctrl/Alt shortcuts.');
+        }
+        return;                        // left to the browser, never typed as text
+      }
+      ev.preventDefault();
+      sendKey(ev, name);
+      return;
+    }
+
+    if (onKbd) {
       // Letters and Backspace arrive as text changes; see syncKeyboard.
       if (SPECIAL[ev.key] && ev.key !== ' ' && ev.key !== 'Backspace') {
         ev.preventDefault();
-        send({ type: 'key', key: SPECIAL[ev.key] });
+        sendKey(ev, SPECIAL[ev.key]);
       }
       return;
     }
-    if (/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(ev.target.tagName || '')) return;
-    if (ev.ctrlKey || ev.metaKey || ev.altKey) return; // keep browser shortcuts
+    // With nothing focused, Tab still walks into the page's controls.
+    if (ev.key === 'Tab' && !captured) return;
     if (SPECIAL[ev.key]) {
       ev.preventDefault();
-      send({ type: 'key', key: SPECIAL[ev.key] });
+      sendKey(ev, SPECIAL[ev.key]);
     } else if (ev.key.length === 1) {
       ev.preventDefault();
       send({ type: 'text', text: ev.key });
@@ -990,11 +1177,18 @@
       if (!res.ok) throw new Error('clipboard ' + res.status);
       const data = await res.json();
       const text = data.text || '';
+      if (!text) {
+        // Nothing is written, so this computer's clipboard is not wiped.
+        toast(data.available === false
+          ? 'To read the remote clipboard, allow RDP Link under Accessibility on that device.'
+          : 'Remote clipboard is empty');
+        return;
+      }
       try {
         await navigator.clipboard.writeText(text);
-        toast(text ? 'Copied from remote' : 'Remote clipboard is empty');
+        toast('Copied from remote');
       } catch (_) {
-        toast(text ? 'Remote clipboard: ' + text.slice(0, 40) : 'Remote clipboard is empty');
+        toast('Remote clipboard: ' + text.slice(0, 40));
       }
     } catch (_) { toast('Clipboard unavailable'); }
   }
@@ -1028,7 +1222,12 @@
     const inField = ev.target && (ev.target.tagName === 'INPUT' || ev.target.tagName === 'TEXTAREA');
     if (inField) return;
     const text = ev.clipboardData && ev.clipboardData.getData('text');
-    if (text) { ev.preventDefault(); sendToHost(text); }
+    const thenPaste = pasteKey && hostKeys.includes('mods');
+    pasteKey = false;
+    if (text) {
+      ev.preventDefault();
+      sendToHost(text).then((ok) => { if (ok && thenPaste) send({ type: 'key', key: 'v', mods: ['ctrl'] }); });
+    }
   });
 
   // -- view controls -------------------------------------------------------
@@ -1128,13 +1327,28 @@
     setMore(false);
     $('keys').hidden = true; $('cursor').hidden = true; $('notice').hidden = true;
     $('settingsPop').style.display = 'none';
+    $('devices').classList.remove('open');
+  }
+  // Panels opened from the More menu hand the focus back to it when closed.
+  function setSettings(open) {
+    $('settingsPop').style.display = open ? 'block' : 'none';
+    if (open) $('themeToggleViewer').focus(); else $('btnMore').focus();
+  }
+  function closeDevices() {
+    $('devices').classList.remove('open');
+    $('btnMore').focus();
   }
   $('btnMore').addEventListener('click', () => setMore($('moreMenu').hidden));
   ['btnClip', 'btnDevices', 'btnFull', 'btnSettings'].forEach((id) =>
     $(id).addEventListener('click', () => setMore(false)));
   stage.addEventListener('pointerdown', () => setMore(false));
   document.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape' && !$('moreMenu').hidden) { setMore(false); ev.stopPropagation(); }
+    if (ev.key !== 'Escape') return;
+    if (!$('moreMenu').hidden) { setMore(false); $('btnMore').focus(); }
+    else if ($('settingsPop').style.display === 'block') setSettings(false);
+    else if ($('devices').classList.contains('open')) closeDevices();
+    else return;
+    ev.preventDefault(); ev.stopPropagation();
   }, true);
   touchMode.addEventListener('change', () => {
     touchChosen = true;
@@ -1150,19 +1364,25 @@
   });
 
   $('btnSettings').addEventListener('click', () => {
-    const p = $('settingsPop');
-    p.style.display = (p.style.display === 'none' || p.style.display === '') ? 'block' : 'none';
+    setSettings($('settingsPop').style.display !== 'block');
   });
-  $('settingsClose').addEventListener('click', () => { $('settingsPop').style.display = 'none'; });
+  $('settingsClose').addEventListener('click', () => setSettings(false));
+  function showTheme(theme) {
+    const dark = theme === 'dark';
+    $('themeToggleViewer').setAttribute('aria-pressed', String(dark));
+    $('themeToggleViewer').textContent = dark ? 'On' : 'Off';
+  }
   $('themeToggleViewer').addEventListener('click', () => {
     const cur = document.documentElement.getAttribute('data-theme') || 'light';
     const next = cur === 'dark' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', next);
     localStorage.setItem('officerdp.theme', next);
+    showTheme(next);
     toast('Theme: ' + next);
   });
   const savedThemeViewer = localStorage.getItem('officerdp.theme') || 'light';
   document.documentElement.setAttribute('data-theme', savedThemeViewer);
+  showTheme(savedThemeViewer);
 
   $('btnDisc').addEventListener('click', () => {
     connected = false;
@@ -1170,11 +1390,16 @@
     // End the session on the host too, so a reload asks for the password
     // again instead of silently reconnecting.
     password = '';
+    if (wakeRetry) wakeRetry();
+    clearFrame();
     fetch('session/logout', { method: 'POST', credentials: 'same-origin', cache: 'no-store' })
       .catch(() => { /* host unreachable: the session expires on its own */ });
     setStatus('Disconnected', 'error');
     showOverlay('Disconnected. Enter the password to reconnect.');
   });
+
+  $('lostRetry').addEventListener('click', () => { if (wakeRetry) wakeRetry(); });
+  $('lostEnd').addEventListener('click', () => $('btnDisc').click());
 
   // -- password boxes ------------------------------------------------------
   let plainPw = false;
@@ -1278,9 +1503,9 @@
   $('btnDevices').addEventListener('click', () => {
     const panel = $('devices');
     panel.classList.toggle('open');
-    if (panel.classList.contains('open')) { loadCaps(); refreshUSB(); refreshFiles(); }
+    if (panel.classList.contains('open')) { loadCaps(); refreshUSB(); refreshFiles(); $('devClose').focus(); }
   });
-  $('devClose').addEventListener('click', () => $('devices').classList.remove('open'));
+  $('devClose').addEventListener('click', closeDevices);
 
   // Device tabs
   const devTabMap = {

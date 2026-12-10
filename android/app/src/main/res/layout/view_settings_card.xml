@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings. Shared by every layout. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/OfficeCard"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <TextView
+        style="@style/OfficeTitle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Settings" />
+    <TextView
+        style="@style/OfficeLabel"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/label_gap"
+        android:text="Port" />
+    <EditText
+        android:id="@+id/port"
+        style="@style/OfficeInput"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/field_gap"
+        android:inputType="number" />
+    <TextView
+        style="@style/OfficeLabel"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/label_gap"
+        android:text="Relay address (for internet)" />
+    <EditText
+        android:id="@+id/rendezvous"
+        style="@style/OfficeInput"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/field_gap"
+        android:hint="https://relay.example.com"
+        android:inputType="textUri" />
+    <Button
+        android:id="@+id/setupBtn"
+        style="@style/OfficeButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/label_gap"
+        android:text="Permissions" />
+    <Button
+        android:id="@+id/appearanceBtn"
+        style="@style/OfficeButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/label_gap"
+        android:text="Appearance: Automatic" />
+    <TextView
+        style="@style/OfficeLabel"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/label_gap"
+        android:text="Received files" />
+    <TextView
+        android:id="@+id/inboxInfo"
+        style="@style/OfficeBody"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/field_gap" />
+    <Button
+        android:id="@+id/inboxClear"
+        style="@style/OfficeButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/field_gap"
+        android:text="Clear received files" />
+</LinearLayout>

@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	mrand "math/rand"
 	"net"
 	"net/http"
 	"net/url"
@@ -97,11 +98,14 @@ func (c *Client) Run() {
 			}
 			log.Printf("relay: %v (retrying in %s)", err, backoff)
 		}
-		if !c.sleep(backoff) {
+		// Jitter keeps a fleet of hosts from reconnecting in the same instant
+		// after a relay restart.
+		// #nosec G404 -- timing jitter, not a secret.
+		if !c.sleep(backoff + time.Duration(mrand.Int63n(int64(backoff/2)+1))) {
 			return
 		}
-		if backoff < 30*time.Second {
-			backoff *= 2
+		if backoff *= 2; backoff > 30*time.Second {
+			backoff = 30 * time.Second
 		}
 	}
 }

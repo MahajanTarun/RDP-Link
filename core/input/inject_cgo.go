@@ -4,6 +4,7 @@ package input
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/go-vgo/robotgo"
 )
@@ -25,6 +26,42 @@ var specialKeys = map[string]string{
 	"left":      "left",
 	"right":     "right",
 	"space":     "space",
+}
+
+// modifiers turns the "mods" list of a key event into robotgo arguments.
+// Unknown names are ignored.
+func modifiers(raw any) []any {
+	list, _ := raw.([]any)
+	var out []any
+	for _, item := range list {
+		switch name, _ := item.(string); strings.ToLower(name) {
+		case "ctrl", "control":
+			out = append(out, "ctrl")
+		case "alt", "option":
+			out = append(out, "alt")
+		case "shift":
+			out = append(out, "shift")
+		case "meta", "cmd", "command", "win", "super":
+			out = append(out, "cmd")
+		}
+	}
+	return out
+}
+
+// functionKey reports whether name is f1 … f12.
+func functionKey(name string) bool {
+	name = strings.ToLower(name)
+	if len(name) < 2 || len(name) > 3 || name[0] != 'f' {
+		return false
+	}
+	n := 0
+	for _, ch := range name[1:] {
+		if ch < '0' || ch > '9' {
+			return false
+		}
+		n = n*10 + int(ch-'0')
+	}
+	return n >= 1 && n <= 12
 }
 
 func Inject(ev map[string]any) error {
@@ -79,8 +116,21 @@ func Inject(ev map[string]any) error {
 		if s == "" {
 			return nil
 		}
+		mods := modifiers(ev["mods"])
 		if mapped, ok := specialKeys[s]; ok {
-			return robotgo.KeyTap(mapped)
+			return robotgo.KeyTap(mapped, mods...)
+		}
+		if functionKey(s) {
+			return robotgo.KeyTap(strings.ToLower(s), mods...)
+		}
+		if len(mods) > 0 {
+			// A shortcut such as Ctrl+C: one key pressed with modifiers.
+			// Anything longer than one character is not a key name the
+			// host knows, and typing it out would be wrong.
+			if key := []rune(strings.ToLower(s)); len(key) == 1 {
+				return robotgo.KeyTap(string(key), mods...)
+			}
+			return fmt.Errorf("%w: key %.32q", ErrBadEvent, s)
 		}
 		robotgo.TypeStr(s)
 	default:
