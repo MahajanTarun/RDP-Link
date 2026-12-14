@@ -23,4 +23,4 @@ s, n = re.subn(r'(```text\n)(?:[0-9a-f]{64}  .*\n)+(```)', lambda m: m[1] + sums
 assert n == 1, 'checksum block not found in README.md'
 open('README.md', 'w').write(s)
 PY
-ls -lh releases | awk 'NR>1{print $5, $9}'
+du -h releases/*
