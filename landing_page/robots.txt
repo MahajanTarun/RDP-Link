@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://mahajantarun.github.io/RDP-Link/sitemap.xml
