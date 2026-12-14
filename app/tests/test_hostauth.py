@@ -1,6 +1,7 @@
 """Challenge-response login: the password must never be sent to the host."""
 
 import json
+import os
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
@@ -69,7 +70,8 @@ def test_proof_matches_known_vector():
 
 def test_login_uses_a_session_and_never_sends_the_password(host):
     headers = hostauth.headers_for_url(host + "/info", "s3cret")
-    assert headers == {"X-Rdp-Session": "tok"}
+    # The cookie carries the session through relays that drop the header.
+    assert headers == {"X-Rdp-Session": "tok", "Cookie": "rdplink_sid=tok"}
     for _path, sent, body in _Host.seen:
         assert "s3cret" not in body
         assert "s3cret" not in json.dumps(sent)
@@ -154,3 +156,11 @@ def test_redirect_to_another_host_drops_the_credentials():
     same = handler.redirect_request(request, None, 302, "Found", {},
                                     "http://10.0.0.5:8088/other")
     assert same.headers.get("X-rdp-session") == "tok"
+
+
+def test_system_context_verifies_and_has_ca_certificates():
+    import ssl
+    context = hostauth.system_context()
+    assert context.verify_mode == ssl.CERT_REQUIRED and context.check_hostname
+    if any(os.path.isfile(p) for p in hostauth._SYSTEM_CA_FILES):
+        assert context.cert_store_stats()["x509_ca"] > 0

@@ -315,6 +315,23 @@ func TestScopeSetCookie(t *testing.T) {
 	}
 }
 
+func TestSecureSetCookieFollowsTheGuestsTransport(t *testing.T) {
+	req := httptest.NewRequest(http.MethodPost, "/t/123456789/session", nil)
+	if got := secureSetCookie(req, "a=b; Path=/"); got != "a=b; Path=/" {
+		t.Fatalf("plain HTTP guest would lose its cookie: %q", got)
+	}
+	req.Header.Set("X-Forwarded-Proto", "https")
+	for raw, want := range map[string]string{
+		"a=b; Path=/":         "a=b; Path=/; Secure",
+		"a=b; secure; Path=/": "a=b; secure; Path=/",
+		"secure":              "secure; Secure",
+	} {
+		if got := secureSetCookie(req, raw); got != want {
+			t.Errorf("%q -> %q, want %q", raw, got, want)
+		}
+	}
+}
+
 func TestClientIPBehindATrustedProxy(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/resolve", nil)
 	req.RemoteAddr = "127.0.0.1:4000"

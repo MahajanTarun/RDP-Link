@@ -248,7 +248,9 @@ func main() {
 			}
 		}
 		fmt.Printf("LAN:  %s://%s:%d/\n", scheme, ag.LANIP, *port)
-		fmt.Printf("WAN:  %s://%s:%d/\n", scheme, ag.WANIP, *port)
+		if ag.WANIP != "" { // empty with --no-public-ip or while offline
+			fmt.Printf("WAN:  %s://%s:%d/\n", scheme, ag.WANIP, *port)
+		}
 		if *ui {
 			// The control panel asks for the password and exchanges it for a
 			// session cookie. Never place the credential in a browser URL or

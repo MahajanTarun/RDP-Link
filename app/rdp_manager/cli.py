@@ -217,8 +217,12 @@ def _reach_error(exc):
     """Explain a connection failure, with the fix when there is one."""
     text = str(exc)
     if "CERTIFICATE_VERIFY_FAILED" in text:
-        text += ("\nhint: the host uses a self-signed certificate; pass the "
-                 "fingerprint it printed at start with --tls-fingerprint SHA256")
+        if "self-signed" in text or "self signed" in text:
+            text += ("\nhint: the host uses a self-signed certificate; pass the "
+                     "fingerprint it printed at start with --tls-fingerprint SHA256")
+        else:
+            text += ("\nhint: this computer does not trust the certificate's "
+                     "issuer; check the address and the system CA certificates")
     return text
 
 

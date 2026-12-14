@@ -466,8 +466,11 @@ func (s *Server) proxyTo(w http.ResponseWriter, r *http.Request, peerID, tail, c
 			if !responseHeaders[strings.ToLower(k)] {
 				continue
 			}
-			if strings.EqualFold(k, "Set-Cookie") && cookiePrefix != "" {
-				v = scopeSetCookie(v, cookiePrefix)
+			if strings.EqualFold(k, "Set-Cookie") {
+				if cookiePrefix != "" {
+					v = scopeSetCookie(v, cookiePrefix)
+				}
+				v = secureSetCookie(r, v)
 			}
 			w.Header().Set(k, v)
 		}
@@ -517,8 +520,11 @@ func (s *Server) proxyStream(w http.ResponseWriter, r *http.Request, t *tunnel,
 					if !responseHeaders[strings.ToLower(k)] {
 						continue
 					}
-					if strings.EqualFold(k, "Set-Cookie") && cookiePrefix != "" {
-						v = scopeSetCookie(v, cookiePrefix)
+					if strings.EqualFold(k, "Set-Cookie") {
+						if cookiePrefix != "" {
+							v = scopeSetCookie(v, cookiePrefix)
+						}
+						v = secureSetCookie(r, v)
 					}
 					w.Header().Set(k, v)
 				}
@@ -612,6 +618,20 @@ func scopeSetCookie(raw, prefix string) string {
 		path = prefix + "/"
 	}
 	return strings.Join(kept, ";") + "; Path=" + path
+}
+
+// secureSetCookie adds Secure when the guest reached the relay over HTTPS. The
+// host only sees its own loopback hop, so it cannot know and leaves it out.
+func secureSetCookie(r *http.Request, raw string) string {
+	if r.TLS == nil && !strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https") {
+		return raw
+	}
+	for _, part := range strings.Split(raw, ";")[1:] {
+		if strings.EqualFold(strings.TrimSpace(part), "secure") {
+			return raw
+		}
+	}
+	return raw + "; Secure"
 }
 
 // cancel asks the host to abandon a request.

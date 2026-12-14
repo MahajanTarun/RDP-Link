@@ -22,8 +22,10 @@ the certificate fingerprint the host prints at start-up.
 import hashlib
 import hmac
 import json
+import os
 import re
 import ssl
+import sys
 import threading
 import time
 import urllib.error
@@ -31,6 +33,7 @@ import urllib.parse
 import urllib.request
 
 SESSION_HEADER = "X-Rdp-Session"
+SESSION_COOKIE = "rdplink_sid"
 PASSWORD_HEADER = "X-Office-Password"
 
 # First path segment(s) of every host API endpoint; used to find the host's
@@ -83,8 +86,32 @@ class _CredentialSafeRedirect(urllib.request.HTTPRedirectHandler):
         return new
 
 
-urllib.request.install_opener(
-    urllib.request.build_opener(_CredentialSafeRedirect()))
+# CA bundles of macOS, Debian/Ubuntu, Fedora and Alpine, in that order.
+_SYSTEM_CA_FILES = ("/etc/ssl/cert.pem", "/etc/ssl/certs/ca-certificates.crt",
+                    "/etc/pki/tls/certs/ca-bundle.crt")
+
+
+def system_context():
+    """A verifying SSL context that also works where Python has no CA store.
+
+    The python.org build for macOS (and apps frozen from it) looks for its CA
+    file in a directory that is normally empty, so every public relay would
+    fail verification. Verification itself is never relaxed.
+    """
+    context = ssl.create_default_context()
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    paths = ssl.get_default_verify_paths()
+    if sys.platform != "win32" and not paths.cafile and not paths.capath:
+        for path in _SYSTEM_CA_FILES:
+            if os.path.isfile(path):
+                context.load_verify_locations(cafile=path)
+                break
+    return context
+
+
+urllib.request.install_opener(urllib.request.build_opener(
+    urllib.request.HTTPSHandler(context=system_context()),
+    _CredentialSafeRedirect()))
 
 
 def base_of(url):
@@ -122,6 +149,9 @@ class HostAuth:
                 headers[PASSWORD_HEADER] = self.password
             elif self._token:
                 headers[SESSION_HEADER] = self._token
+                # Relays older than 0.2.1 drop the session header but pass
+                # the cookie; without it every request there ends in a 401.
+                headers["Cookie"] = f"{SESSION_COOKIE}={self._token}"
         return headers
 
     @property
@@ -271,5 +301,5 @@ def install_pin(base_url, fingerprint):
 
 
 def connection_context():
-    """The pinned context for http.client connections, if one is installed."""
-    return _pinned["context"]
+    """Context for http.client connections: the pinned one, else the system's."""
+    return _pinned["context"] or system_context()
