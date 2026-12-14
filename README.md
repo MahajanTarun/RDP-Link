@@ -23,7 +23,7 @@
 
 <p align="center">
   <a href="https://mahajantarun.github.io/Remote-Setu/">Website</a> ·
-  <a href="#downloads-v022">Download</a> ·
+  <a href="#downloads-v030">Download</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="#security-model">Security</a> ·
@@ -127,7 +127,7 @@ under the terms in [`LICENSE`](LICENSE). For help, bugs and ideas, open an
 - [See it in action](#see-it-in-action)
 - [Where it can be used](#where-it-can-be-used)
 - [About the project](#about-the-project)
-- [Downloads](#downloads-v022)
+- [Downloads](#downloads-v030)
 - [Features](#features)
 - [How it works](#how-it-works)
 - [Quick start](#quick-start)
@@ -149,7 +149,7 @@ under the terms in [`LICENSE`](LICENSE). For help, bugs and ideas, open an
 - [License & disclaimer](#license--disclaimer)
 - [Acknowledgements](#acknowledgements)
 
-## Downloads (v0.2.2)
+## Downloads (v0.3.0)
 
 Pick your operating system. Every file below is stored in the
 [`releases/`](releases/) folder of this repository, so the links work directly
@@ -157,12 +157,12 @@ from GitHub — download, install, connect.
 
 | Operating system | Package | How to install |
 | --- | --- | --- |
-| **macOS** (Apple silicon) | [`RDPLink-macos.dmg`](releases/RDPLink-macos.dmg) · 47 MB | Open the DMG, drag **Remote Setu** into **Applications**. |
-| **macOS** (installer) | [`RDPLink-installer.pkg`](releases/RDPLink-installer.pkg) · 42 MB | Double-click; the postinstall adds the firewall rule and login service. |
+| **macOS** (Apple silicon) | [`RDPLink-macos.dmg`](releases/RDPLink-macos.dmg) · 48 MB | Open the DMG, drag **Remote Setu** into **Applications**. |
+| **macOS** (installer) | [`RDPLink-installer.pkg`](releases/RDPLink-installer.pkg) · 43 MB | Double-click; the postinstall adds the firewall rule and login service. |
 | **Windows** 10/11 (x86-64) | [`RDPLink-setup.exe`](releases/RDPLink-setup.exe) · 22 MB | Run the installer. It ships the launcher, host agent and rendezvous server. |
 | **Linux** (arm64) | [`rdplink-linux-arm64.deb`](releases/rdplink-linux-arm64.deb) · 23 MB | `sudo dpkg -i rdplink-linux-arm64.deb` |
 | **Linux** (x86-64) | [`rdplink-linux-amd64.deb`](releases/rdplink-linux-amd64.deb) · 24 MB | `sudo dpkg -i rdplink-linux-amd64.deb` |
-| **Linux** (portable, both arches) | [`rdplink-linux.tar.gz`](releases/rdplink-linux.tar.gz) · 51 MB | Extract and run `rdp-link` or `office-rdp` directly. |
+| **Linux** (portable, both arches) | [`rdplink-linux.tar.gz`](releases/rdplink-linux.tar.gz) · 52 MB | Extract and run `rdp-link` or `office-rdp` directly. |
 | **Android** 10+ (API 29+) | [`RDPLink-android-release.apk`](releases/RDPLink-android-release.apk) · 50 MB | Sideload the APK (allow "Install unknown apps" for your file manager). |
 | **Android** (Play upload) | [`RDPLink-android-release.aab`](releases/RDPLink-android-release.aab) · 20 MB | Upload bundle for Google Play. |
 
@@ -191,19 +191,19 @@ shasum -a 256 -c SHA256SUMS        # macOS / Linux
 ```
 
 <details>
-<summary>SHA-256 checksums for 0.2.2</summary>
+<summary>SHA-256 checksums for 0.3.0</summary>
 
 ```text
-42b57ec6c1a73900f07a56012c3e4e7e172e18cb13f33c817b45b7ad13db1515  LICENSE
-bce209226334cb7aacc543541dd13bae7604cde988ef046808302c32eabfd1ea  RDPLink-android-release.aab
-60704a3a42b049e850f38d3b6974ffc38c4add1707acdffc6a09d8e4add69592  RDPLink-android-release.apk
-09115a6e36d7e9be6f7e34b4cd60ab7ccb4a40f149279dfd843fef51c4fabc02  RDPLink-installer.pkg
-fda6523cab7f5771e2c7db6b8cd248edaa869260ba1f08f3666047978a5bcbdd  RDPLink-macos.dmg
-339e0cf028c53c195c8588cfd3d138cfc19348383ea7cb53ed8becd65231f8c1  RDPLink-setup.exe
-19ce730f28caced081155ef9cca927c21e442dbf572c82dbeb10a39a43c68a17  THIRD_PARTY_NOTICES.md
-148cad8287289f1831fd4c569be33d2ab75e9119360218619947c8d07c240947  rdplink-linux-amd64.deb
-b59f5011517e124afb3528153b0e8f77801925abb63ece4a83bdc407d7789eba  rdplink-linux-arm64.deb
-447c9af97e02a827af3ae09a14e46954f8acb695e06610e9883f4d410a654c37  rdplink-linux.tar.gz
+773c9e3116cb942882cf1f91a65c0da2626fb1e9405f790ff5863ad2c4a350a6  LICENSE
+2146d7eded42aec4e80ce0e105fb7551db7e98b1a8bbd687ccb519a052b6c82c  RDPLink-android-release.aab
+e00e4c74203169bd8e393ff6360933c6a49a1c8e3fffa5a82ac829de34cd5453  RDPLink-android-release.apk
+e547adb9233c4c12482b7ecf6e65f945ad6a305141a205668ece70a80ca3223c  RDPLink-installer.pkg
+03a71a2c5fac5eccb37a43239990eb8d7734b4dfac5771ad502c994b7660a185  RDPLink-macos.dmg
+00218f494426b5d37aac89c58846ff630e7dceb372b8e1fe8d50f0772d5485e6  RDPLink-setup.exe
+3dce1a6b8444ae32586bf6c33b96468d53ef0200a6f900bac5987c94ee3f5f81  THIRD_PARTY_NOTICES.md
+0efe85f030e3bd08bc449eb2e2c49ec2a08183595ec4699f03fe4addb82b048f  rdplink-linux-amd64.deb
+d9d929998b479fd11e8343a4ca058c0a621b3177d8b045c66f938f4fd53a356c  rdplink-linux-arm64.deb
+bd6f3f6dbf13c6bd6d2363e3ed965009995c3d85e0734c8675a42b0eb3e7e95a  rdplink-linux.tar.gz
 ```
 
 </details>
@@ -785,7 +785,7 @@ Remote-Setu/
 ├── android/               Kotlin host service, viewer, accessibility input
 ├── macos/                 TCC permission helper (Swift)
 ├── packaging/             macOS, Linux, Windows, Android build scripts
-├── releases/              downloadable 0.2.2 artifacts + SHA256SUMS
+├── releases/              downloadable 0.3.0 artifacts + SHA256SUMS
 ├── tools/relay-monitor/   lightweight VPS telemetry dashboard
 ├── docs/                  security, setup, testing, validation, ADRs
 └── scripts/               test-all, security-scan, asset sync, probes

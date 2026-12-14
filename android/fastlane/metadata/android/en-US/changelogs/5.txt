@@ -1,0 +1,3 @@
+New name: RDP Link is now Remote Setu. Your settings stay.
+Connections between devices are encrypted.
+Update your other devices to 0.3.0 too.
