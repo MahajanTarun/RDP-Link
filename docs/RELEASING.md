@@ -31,6 +31,8 @@ directory inside this repo (on the external SSD):
 `WINE`, `PYROOT`) and is sourced automatically by the build and test scripts.
 Override any of them from the environment if needed. This keeps the system
 volume free; the artifacts themselves stay in `dist/`.
+`scripts/collect-release.sh` copies the finished packages into `releases/` and
+refreshes `SHA256SUMS` and the checksums in the README.
 
 ## Android
 
