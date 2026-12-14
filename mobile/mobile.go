@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"sync"
 
-	"github.com/MahajanTarun/RDP-Link/core/identity"
-	"github.com/MahajanTarun/RDP-Link/core/peerauth"
-	"github.com/MahajanTarun/RDP-Link/core/relay"
+	"github.com/MahajanTarun/Remote-Setu/core/identity"
+	"github.com/MahajanTarun/Remote-Setu/core/peerauth"
+	"github.com/MahajanTarun/Remote-Setu/core/relay"
 )
 
 // Relay is a running outbound tunnel to the rendezvous server. Keeping the

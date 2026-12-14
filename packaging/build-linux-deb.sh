@@ -17,7 +17,7 @@ build_deb() {
   mkdir -p "$art/DEBIAN" "$art/usr/bin" "$art/usr/share/applications"
   cat > "$art/DEBIAN/control" <<PCONTROL
 Package: office-rdp
-Version: 0.2.2
+Version: 0.3.0
 Architecture: ${arch}
 Maintainer: Tarun Mahajan <MahajanTarun@users.noreply.github.com>
 Description: Cross-platform desktop sharing agent and viewer
@@ -28,7 +28,7 @@ PCONTROL
 #!/bin/sh
 set -e
 # Optional device modules; failures are harmless (not installed / Secure Boot).
-modprobe v4l2loopback video_nr=10 card_label="RDP Link Camera" 2>/dev/null || true
+modprobe v4l2loopback video_nr=10 card_label="Remote Setu Camera" 2>/dev/null || true
 modprobe usbip-host 2>/dev/null || true
 # Remote input needs write access to /dev/uinput for the desktop user.
 if [ -e /dev/uinput ]; then
@@ -48,10 +48,10 @@ PPOSTINST
   install -m 0644 "$ROOT/LICENSE" "$art/usr/share/doc/office-rdp/LICENSE"
   install -m 0644 "$ROOT/THIRD_PARTY_NOTICES.md" "$art/usr/share/doc/office-rdp/THIRD_PARTY_NOTICES.md"
   cat > "$art/usr/share/doc/office-rdp/README" <<'PREADME'
-RDP Link for Linux
+Remote Setu for Linux
 ====================
 
-Developed by Tarun Mahajan — https://github.com/MahajanTarun/RDP-Link
+Developed by Tarun Mahajan — https://github.com/MahajanTarun/Remote-Setu
 Licensed under the MIT License; see /usr/share/doc/office-rdp/LICENSE and
 /usr/share/doc/office-rdp/THIRD_PARTY_NOTICES.md.
 
@@ -68,7 +68,7 @@ PREADME
   cat > "$art/usr/share/applications/office-rdp.desktop" <<PDESKTOP
 [Desktop Entry]
 Type=Application
-Name=RDP Link
+Name=Remote Setu
 Exec=/usr/bin/office-rdp --host --port 8088
 Terminal=false
 NoDisplay=true

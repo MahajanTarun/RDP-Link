@@ -5,7 +5,7 @@
 - `packaging/build-macos.sh` signs ad-hoc (`codesign -`) when no identity is set.
 - The app runs locally, but Gatekeeper warns on other Macs and privacy grants
   (Screen Recording, Accessibility) reset on every update.
-- `codesign --verify --deep "dist/macos/RDP Link.app"` validates the signature.
+- `codesign --verify --deep "dist/macos/Remote Setu.app"` validates the signature.
 
 ## Developer ID signing + notarization
 
@@ -26,7 +26,7 @@ packaging/mac-notarize.sh dist/macos/RDPLink-macos.dmg    # submits to Apple and
 packaging/build-macos-pkg.sh                              # optional .pkg installer
 ```
 
-`packaging/mac-sign.sh` re-signs and submits an already built `RDP Link.app`.
+`packaging/mac-sign.sh` re-signs and submits an already built `Remote Setu.app`.
 
 ## Notes
 

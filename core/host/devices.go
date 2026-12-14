@@ -568,6 +568,7 @@ func (a *Agent) handlePortProxy(w http.ResponseWriter, r *http.Request) {
 			pr.Out.Header.Del(sessionHeader)
 			pr.Out.Header.Del("X-Rdp-Relay-Secret")
 			stripCookie(pr.Out, sessionCookie)
+			stripCookie(pr.Out, secureCookie)
 		},
 		ModifyResponse: func(resp *http.Response) error {
 			if loc := resp.Header.Get("Location"); loc != "" {
@@ -687,9 +688,7 @@ func (a *Agent) PublishVirtualCamera() {
 				// Guest camera wins while it is streaming; otherwise show the
 				// host screen so the device always has a signal.
 				if len(frame) == 0 || !fresh {
-					a.mu.Lock()
-					frame = append([]byte(nil), a.frameJPG...)
-					a.mu.Unlock()
+					frame, _, _ = a.FrameJPEG()
 				}
 				if len(frame) > 0 {
 					if _, err := stdin.Write(frame); err != nil {

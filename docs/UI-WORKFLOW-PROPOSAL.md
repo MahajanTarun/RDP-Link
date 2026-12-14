@@ -1,4 +1,4 @@
-# RDP Link — Proposed Seamless UI Workflow
+# Remote Setu — Proposed Seamless UI Workflow
 
 > **Status:** Proposal only. No code changes have been made. Awaiting approval
 > before implementation. Companion mockups are in `docs/mockups/`.
@@ -7,7 +7,7 @@
 
 Today every surface (desktop control panel, browser viewer, Android app) puts
 most features on a single scrolling screen or in one drawer. That works for a
-handful of controls, but RDP Link now exposes many features per session:
+handful of controls, but Remote Setu now exposes many features per session:
 
 - host identity (peer ID, LAN/WAN address, password)
 - start/stop sharing, port, rendezvous relay

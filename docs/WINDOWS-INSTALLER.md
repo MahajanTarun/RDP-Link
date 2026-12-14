@@ -1,4 +1,4 @@
-# Windows installer (RDP Link) — NSIS
+# Windows installer (Remote Setu) — NSIS
 
 ## What ships
 
@@ -51,7 +51,7 @@ Outputs:
 
 ## Runtime
 
-- Installs to `C:\Program Files\RDP Link\` and registers in Add/Remove
+- Installs to `C:\Program Files\Remote Setu\` and registers in Add/Remove
   Programs.
 - Adds a firewall rule for `office-rdp.exe` on private networks.
 - Share from the launcher (**Start sharing**) or a terminal:

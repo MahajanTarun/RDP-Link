@@ -1,8 +1,8 @@
-# Privacy policy — RDP Link
+# Privacy policy — Remote Setu
 
 Last updated: 2026-11-03
 
-RDP Link is a self-hosted remote desktop tool. It has no user accounts and
+Remote Setu is a self-hosted remote desktop tool. It has no user accounts and
 does not include analytics, advertising, or crash-reporting SDKs.
 
 ## What the app processes

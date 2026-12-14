@@ -1,4 +1,4 @@
-"""Headless RDP Link CLI.
+"""Headless Remote Setu CLI.
 
 Runs without importing tkinter: identity, status, screen sharing, remote
 checks, screenshots, clipboard and input can all be driven from a terminal.
@@ -28,7 +28,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
-from argparse import ArgumentParser
+from argparse import SUPPRESS, ArgumentParser
 
 from . import hostauth
 
@@ -170,11 +170,15 @@ def _normalise_target(target, rendezvous):
     """Turn a peer ID, host:port or URL into a base URL."""
     target = (target or "").strip()
     if target.startswith(("http://", "https://")):
-        return target.rstrip("/")
+        return hostauth.secure_base(target)
     digits = "".join(ch for ch in target if ch.isdigit())
     if len(digits) == 9 and len(target.replace(" ", "")) == 9:
         if not rendezvous:
-            raise ValueError("a 9-digit peer ID needs --rendezvous")
+            from . import devices
+            for addr in devices.discover(office_binary(), digits):
+                return hostauth.secure_base("http://" + addr)
+            raise ValueError("no device with this ID answered on the local "
+                             "network; for other places pass --rendezvous")
         url = rendezvous.rstrip("/") + "/resolve?peerId=" + digits
         _never_pin(url)
         _, _, raw = _request(url, timeout=10)
@@ -185,7 +189,7 @@ def _normalise_target(target, rendezvous):
             try:
                 with socket.create_connection((host or addr, int(port or 80)),
                                               timeout=0.8):
-                    return "http://" + addr
+                    return hostauth.secure_base("http://" + addr)
             except (OSError, ValueError):
                 pass
         relay = str(info.get("url") or "").strip()
@@ -194,13 +198,13 @@ def _normalise_target(target, rendezvous):
             _never_pin(relay)
             return relay.rstrip("/")
         if addr:
-            return "http://" + addr
+            return hostauth.secure_base("http://" + addr)
         raise ValueError("the rendezvous returned no address for this peer")
-    return "http://" + _with_default_port(target)
+    return hostauth.secure_base("http://" + _with_default_port(target))
 
 
 def _with_default_port(target):
-    """Add the RDP Link port to a bare host name or address."""
+    """Add the Remote Setu port to a bare host name or address."""
     host, _, path = target.partition("/")
     if host.startswith("["):                       # [::1] or [::1]:8088
         has_port = "]:" in host
@@ -238,7 +242,7 @@ def cmd_id(args):
         return _run([binary, "--id"])
     peer, alias, _ = local_identity()
     if not peer:
-        print("error: no RDP Link identity yet; run --share once or install "
+        print("error: no Remote Setu identity yet; run --share once or install "
               "office-rdp", file=sys.stderr)
         return 1
     print(peer)
@@ -274,7 +278,7 @@ def cmd_status(args):
     if not peer:
         print("Not initialised yet (run `rdp-link --share`).")
         return 1
-    print(f"RDP Link ID : {peer}")
+    print(f"Remote Setu ID : {peer}")
     if alias:
         print(f"Alias       : {alias}")
     print(f"Identity    : {path}")
@@ -289,6 +293,8 @@ def cmd_remote_status(args, target):
     password = _password(args, prompt=True)
     try:
         base = _normalise_target(target, args.rendezvous)
+        if password:
+            _give_code(args, base, password)
         _, _, raw = _request(base + "/info", password, timeout=args.timeout)
     except urllib.error.HTTPError as exc:
         print(f"error: {target} -> {exc.code} {exc.reason}", file=sys.stderr)
@@ -301,7 +307,7 @@ def cmd_remote_status(args, target):
         _print_json(info)
         return 0
     print(f"Connected to: {base}")
-    print(f"RDP Link ID : {info.get('peerId', '?')}")
+    print(f"Remote Setu ID : {info.get('peerId', '?')}")
     print(f"Alias       : {info.get('alias', '?')}")
     print(f"LAN         : {info.get('lanIp', '?')}:{info.get('port', '?')}")
     print(f"WAN         : {info.get('wanIp', '?')}:{info.get('port', '?')}")
@@ -320,8 +326,8 @@ def cmd_share(args):
         argv.append("--read-only")
     if args.test_pattern:
         argv.append("--test-pattern")
-    # Privacy-sensitive bridges and HTTPS are opt-in on the host.
-    for flag in ("allow_audio", "allow_camera", "tls"):
+    # Audio and camera are opt-in; encryption is on unless turned off.
+    for flag in ("allow_audio", "allow_camera", "no_tls"):
         if getattr(args, flag, False):
             argv.append("--" + flag.replace("_", "-"))
     if args.rendezvous:
@@ -400,13 +406,13 @@ def _stop_child(process):
     return 130
 
 
-def cmd_delegate(args, flag):
+def cmd_delegate(args, *flags):
     binary = office_binary()
     if not binary:
         print("error: office-rdp not found", file=sys.stderr)
         return 1
-    argv = [binary, flag]
-    if flag == "--list-peers":
+    argv = [binary, *flags]
+    if flags[0] == "--list-peers":
         if not args.rendezvous:
             print("error: --peers needs --rendezvous", file=sys.stderr)
             return 2
@@ -438,10 +444,34 @@ def cmd_connect(args, target):
     return cmd_link(args, target)
 
 
+def _give_code(args, base, password):
+    """Finish a login that also needs a code from an authenticator app."""
+    auth = hostauth.auth_for(base, password)
+    typed = getattr(args, "code", None)
+    if typed:
+        auth.give_code(typed)
+    auth.headers()
+    if auth.problem == "code" and not typed and sys.stdin.isatty():
+        try:
+            auth.give_code(input("Sign-in code: ").strip())
+        except (EOFError, KeyboardInterrupt):
+            return
+        auth.headers()
+    if auth.problem == "code":
+        raise ValueError("wrong sign-in code" if auth.code_refused else
+                         "this host needs a sign-in code; pass it with --code")
+    if auth.problem == "impostor":
+        raise ValueError("the host could not prove its identity; someone may "
+                         "be intercepting the connection")
+
+
 def cmd_link(args, target):
     password = _password(args, prompt=True)
     try:
         base = _normalise_target(target, args.rendezvous)
+        _pin_tls(base)
+        if password:
+            _give_code(args, base, password)
         _, _, raw = _request(base + "/info", password, timeout=args.timeout)
     except urllib.error.HTTPError as exc:
         hint = " (check the password)" if exc.code == 401 else ""
@@ -769,12 +799,12 @@ def cmd_connect_profile(args, name):
 def build_parser():
     parser = ArgumentParser(
         prog="rdp-link",
-        description="RDP Link headless CLI — share, connect and inspect from "
+        description="Remote Setu headless CLI — share, connect and inspect from "
                     "a terminal without a GUI.")
     parser.add_argument("--version", "-V", action="store_true",
                         help="print the version and exit")
     parser.add_argument("--id", action="store_true",
-                        help="print this device's 9-digit RDP Link ID")
+                        help="print this device's 9-digit Remote Setu ID")
     parser.add_argument("--install-cli", action="store_true",
                         help="install the rdp-link command on PATH")
     parser.add_argument("--uninstall-cli", action="store_true",
@@ -836,9 +866,15 @@ def build_parser():
                         help="with --share: let guests listen to this machine")
     parser.add_argument("--allow-camera", action="store_true",
                         help="with --share: let guests watch this machine's camera")
-    parser.add_argument("--tls", action="store_true",
-                        help="with --share: serve HTTPS with a self-signed "
-                             "certificate; guests pin it with --tls-fingerprint")
+    parser.add_argument("--code", metavar="DIGITS",
+                        help="sign-in code from your authenticator app, when "
+                             "the host asks for one")
+    parser.add_argument("--two-factor", choices=("on", "off", "status"),
+                        help="ask guests for a code from an authenticator app")
+    parser.add_argument("--no-tls", action="store_true",
+                        help="with --share: also accept unencrypted "
+                             "connections (trusted networks only)")
+    parser.add_argument("--tls", action="store_true", help=SUPPRESS)
     parser.add_argument("--relay-insecure", action="store_true",
                         help="skip relay TLS verification (testing only)")
     parser.add_argument("--relay-ca", metavar="FILE",
@@ -857,7 +893,7 @@ def main(argv=None):
 
     if args.version:
         from . import __version__
-        print(f"RDP Link {__version__}")
+        print(f"Remote Setu {__version__}")
         return 0
     if args.id:
         return cmd_id(args)
@@ -867,6 +903,8 @@ def main(argv=None):
         return cmd_uninstall_cli(args)
     if args.share:
         return cmd_share(args)
+    if args.two_factor:
+        return cmd_delegate(args, "--two-factor", args.two_factor)
     if args.doctor:
         return cmd_delegate(args, "--doctor")
     if args.displays:

@@ -4,7 +4,7 @@
   <rect width="1040" height="64" fill="#FFFFFF"/>
   <line x1="0" y1="64" x2="1040" y2="64" stroke="#F0F0F0"/>
   <rect x="20" y="17" width="30" height="30" rx="7" fill="#1677FF"/>
-  <text x="58" y="30" font-size="19" font-weight="700" fill="#1F1F1F">RDP Link</text>
+  <text x="58" y="30" font-size="19" font-weight="700" fill="#1F1F1F">Remote Setu</text>
   <text x="58" y="50" font-size="11" fill="#595959">Remote access to your own devices</text>
   <rect x="920" y="18" width="90" height="28" rx="6" fill="#1677FF"/>
   <text x="965" y="37" font-size="12" fill="#FFFFFF" text-anchor="middle">+ Add device</text>
@@ -14,10 +14,10 @@
   <g font-size="13" fill="#595959">
     <text x="30" y="89">Profiles</text>
     <rect x="20" y="100" width="60" height="4" rx="2" fill="#1677FF"/>
-    <text x="120" y="89" fill="#1677FF" font-weight="600">RDP Link</text>
+    <text x="120" y="89" fill="#1677FF" font-weight="600">Remote Setu</text>
     <text x="220" y="89">Settings</text>
   </g>
-  <!-- RDP Link sub-tabs -->
+  <!-- Remote Setu sub-tabs -->
   <rect x="20" y="116" width="1000" height="36" rx="6" fill="#FFFFFF" stroke="#F0F0F0"/>
   <g font-size="12" fill="#595959">
     <rect x="28" y="122" width="70" height="24" rx="4" fill="#1677FF"/>
@@ -32,7 +32,7 @@
   <!-- two cards -->
   <rect x="20" y="164" width="500" height="500" rx="8" fill="#FFFFFF" stroke="#F0F0F0"/>
   <text x="40" y="192" font-size="15" font-weight="600" fill="#1F1F1F">This device</text>
-  <text x="40" y="220" font-size="12" fill="#595959">RDP Link ID</text>
+  <text x="40" y="220" font-size="12" fill="#595959">Remote Setu ID</text>
   <rect x="40" y="228" width="360" height="34" rx="6" fill="#FAFAFA" stroke="#F0F0F0"/>
   <text x="52" y="251" font-size="20" font-weight="600" font-family="monospace" fill="#1F1F1F">123 456 789</text>
   <rect x="410" y="232" width="60" height="26" rx="6" fill="#FFFFFF" stroke="#D9D9D9"/>

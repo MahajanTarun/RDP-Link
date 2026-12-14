@@ -99,6 +99,18 @@ jobs:
           "C:\ProgramData\mingw64\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
       - name: Build Windows installer
         run: pwsh -File packaging/build-windows.ps1 -NoOpen
+      - name: Share this machine's real desktop and check the picture
+        shell: pwsh
+        run: |
+          python -m pip install --quiet pillow
+          $env:PATH = "C:\ProgramData\mingw64\mingw64\bin;$env:PATH"
+          python scripts/windows-screen-test.py dist/windows/office-rdp.exe
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: windows-screen
+          path: windows-screen.jpg
+          if-no-files-found: ignore
       - name: Sign installer (optional)
         env:
           WINDOWS_CERT_BASE64: ${{ secrets.WINDOWS_CERT_BASE64 }}

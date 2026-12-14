@@ -6,7 +6,7 @@ from rdp_manager import setupcheck
 
 
 def test_mac_firewall_script_quotes_paths_with_spaces():
-    agent = "/Volumes/Tarun's SSD/Apps/RDP Link.app/Contents/MacOS/office-rdp"
+    agent = "/Volumes/Tarun's SSD/Apps/Remote Setu.app/Contents/MacOS/office-rdp"
     script = setupcheck._mac_firewall_script(agent)
     # The path survives the AppleScript string and the shell.
     inner = script[len('do shell script "'):script.rindex('" with administrator')]

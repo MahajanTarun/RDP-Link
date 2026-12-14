@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# License audit: every Go module that can be linked into an RDP Link binary must
+# License audit: every Go module that can be linked into a Remote Setu binary must
 # carry a permissive license. Copyleft (GPL/AGPL/LGPL) in a linked module is a
 # release blocker; the only accepted GPL component is PyInstaller, which is a
 # build tool covered by its Bootloader Exception and is not linked as Go code.
@@ -21,7 +21,7 @@ mods="$(
     CGO_ENABLED=1 GOOS="$1" GOARCH="$2" \
       go list -deps -f '{{if .Module}}{{.Module.Path}}{{end}}' \
       ./cmd/office-rdp ./cmd/rendezvous ./mobile 2>/dev/null || true
-  done | sort -u | grep -v '^$' | grep -v '^github.com/MahajanTarun/RDP-Link$'
+  done | sort -u | grep -v '^$' | grep -v '^github.com/MahajanTarun/Remote-Setu$'
 )"
 
 fail=0

@@ -1,4 +1,4 @@
-"""Ubuntu RDP → RDP Link — lightweight RDP launcher with device redirection.
+"""Ubuntu RDP → Remote Setu — lightweight RDP launcher with device redirection.
 
 Design principles:
 - stdlib-only core (tkinter GUI, no third-party runtime deps)
@@ -6,8 +6,8 @@ Design principles:
 - FreeRDP is the engine; this app is a thin, fast launcher around it
 """
 
-__version__ = "0.2.2"
-APP_NAME = "RDP Link"
+__version__ = "0.3.0"
+APP_NAME = "Remote Setu"
 BUNDLE_ID = "io.github.mahajantarun.rdplink"
 
 # Keychain/secret service name. Deliberately unchanged from the app's

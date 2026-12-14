@@ -1,4 +1,4 @@
-"""AnyDesk-style RDP Link panel.
+"""AnyDesk-style Remote Setu panel.
 
 One card for this device (id, addresses, password, sharing controls) and one
 for connecting to a remote device. Kept independent of the RDP profile list so
@@ -17,7 +17,7 @@ import urllib.parse
 import urllib.request
 from tkinter import messagebox, simpledialog, ttk
 
-from .. import hostproc
+from .. import devices, hostauth, hostproc, secrets
 from . import code_entry, run_async
 from ..viewer_launch import open_viewer
 
@@ -48,7 +48,7 @@ def find_office_binary():
         candidates.append(os.path.join(repo_root, "dist", "windows", "office-rdp.exe"))
     elif sys.platform == "darwin":
         candidates.append(os.path.join(
-            repo_root, "dist", "macos", "RDP Link.app", "Contents", "MacOS", "office-rdp"))
+            repo_root, "dist", "macos", "Remote Setu.app", "Contents", "MacOS", "office-rdp"))
     else:
         candidates.append(os.path.join(repo_root, "dist", "linux", "bin", "office-rdp-linux"))
     candidates += [
@@ -141,7 +141,16 @@ class OfficePanel(ttk.Frame):
         self.rendezvous = tk.StringVar(value=self.config_data.get("rendezvous", ""))
         self.target = tk.StringVar(value="")
         self.state_text = tk.StringVar(value="Not sharing")
-        self.recent = list(self.config_data.get("recent", []))
+        self.devices = devices.clean(self.config_data.get("devices"))
+        if "devices" not in self.config_data:
+            # Up to 0.2 only addresses were remembered, without a password.
+            self.devices = [devices.new(str(a).split("://")[-1], str(a))
+                            for a in self.config_data.pop("recent", []) if a]
+        self.save_device = tk.BooleanVar(value=True)
+        self.device_name = tk.StringVar(value="")
+        self.allow_plain = tk.BooleanVar(value=bool(self.config_data.get("allowPlain")))
+        self.two_factor_text = tk.StringVar(value="")
+        self._finding = False
         self._style()
         self._build()
         self.refresh_identity()
@@ -204,12 +213,12 @@ class OfficePanel(ttk.Frame):
         card, body = self._card(parent, "Share this screen")
         card.pack(fill="both", expand=True)
 
-        ttk.Label(body, text="RDP Link ID", style="CardMuted.TLabel").pack(anchor="w", pady=(8, 0))
+        ttk.Label(body, text="Remote Setu ID", style="CardMuted.TLabel").pack(anchor="w", pady=(8, 0))
         row = ttk.Frame(body, style="Card.TFrame")
         row.pack(fill="x")
         ttk.Label(row, textvariable=self.peer_id, style="Peer.TLabel").pack(side="left")
         ttk.Button(row, text="Copy", style="Ghost.TButton",
-                   command=lambda: self._copy(self.peer_id.get(), "RDP Link ID")).pack(side="right")
+                   command=lambda: self._copy(self.peer_id.get(), "Remote Setu ID")).pack(side="right")
 
         ttk.Label(body, text="Same network", style="CardMuted.TLabel").pack(anchor="w", pady=(8, 0))
         row = ttk.Frame(body, style="Card.TFrame")
@@ -266,25 +275,42 @@ class OfficePanel(ttk.Frame):
         card, body = self._card(parent, "Connect to a device")
         card.pack(fill="both", expand=True)
 
-        ttk.Label(body, text="Address or RDP Link ID", style="CardMuted.TLabel").pack(anchor="w", pady=(8, 0))
+        ttk.Label(body, text="Address or Remote Setu ID", style="CardMuted.TLabel").pack(anchor="w", pady=(8, 0))
         ttk.Entry(body, textvariable=self.target).pack(fill="x", pady=(2, 0))
         ttk.Label(body, text="Access password", style="CardMuted.TLabel").pack(anchor="w", pady=(8, 0))
         self.connect_password = code_entry.CodeEntry(body, on_submit=self.connect)
         self.connect_password.pack(anchor="w", pady=(2, 0))
-        ttk.Button(body, text="Connect", style="Primary.TButton",
-                   command=self.connect).pack(anchor="w", pady=(10, 0))
+        row = ttk.Frame(body, style="Card.TFrame")
+        row.pack(fill="x", pady=(10, 0))
+        ttk.Button(row, text="Connect", style="Primary.TButton",
+                   command=self.connect).pack(side="left")
+        tk.Checkbutton(row, text="Save as", variable=self.save_device,
+                       bg="#ffffff", fg="#1f1f1f", activebackground="#ffffff",
+                       selectcolor="#ffffff", highlightthickness=0
+                       ).pack(side="left", padx=(12, 4))
+        ttk.Entry(row, textvariable=self.device_name, width=22).pack(side="left")
 
-        ttk.Label(body, text="Recent devices", style="CardMuted.TLabel").pack(anchor="w", pady=(12, 0))
-        self.recent_box = tk.Listbox(body, height=4, activestyle="none",
+        ttk.Label(body, text="Saved devices (double-click to connect)",
+                  style="CardMuted.TLabel").pack(anchor="w", pady=(12, 0))
+        self.device_box = tk.Listbox(body, height=5, activestyle="none",
                                      borderwidth=0, highlightthickness=1,
                                      highlightbackground="#d9d9d9",
                                      background="#ffffff", foreground="#1f1f1f",
                                      selectbackground="#e6f4ff",
                                      selectforeground="#1f1f1f",
+                                     exportselection=False,
                                      font=("TkDefaultFont", 12))
-        self.recent_box.pack(fill="both", expand=True, pady=(2, 0))
-        self.recent_box.bind("<Double-1>", lambda e: self.connect())
-        self._refresh_recent()
+        self.device_box.pack(fill="both", expand=True, pady=(2, 0))
+        for event in ("<Double-1>", "<Return>"):
+            self.device_box.bind(event, lambda _e: self.connect_saved())
+        row = ttk.Frame(body, style="Card.TFrame")
+        row.pack(fill="x", pady=(6, 0))
+        for text, command in (("Connect", self.connect_saved),
+                              ("Rename", self.rename_saved),
+                              ("Remove", self.remove_saved)):
+            ttk.Button(row, text=text, style="Ghost.TButton",
+                       command=command).pack(side="left", padx=(0, 6))
+        self._refresh_devices()
 
         row = ttk.Frame(body, style="Card.TFrame")
         row.pack(fill="x", pady=(8, 0))
@@ -308,12 +334,58 @@ class OfficePanel(ttk.Frame):
         ttk.Label(body, text="Relay address (for internet)",
                   style="CardMuted.TLabel").pack(anchor="w", pady=(8, 0))
         ttk.Entry(body, textvariable=self.rendezvous).pack(fill="x", pady=(2, 0))
+        ttk.Label(body, text="Sign-in codes", style="CardMuted.TLabel"
+                  ).pack(anchor="w", pady=(12, 0))
+        row = ttk.Frame(body, style="Card.TFrame")
+        row.pack(fill="x", pady=(2, 0))
+        self.two_factor_btn = ttk.Button(row, text="…", style="Ghost.TButton",
+                                         command=self.change_two_factor)
+        self.two_factor_btn.pack(side="left")
+        ttk.Label(row, textvariable=self.two_factor_text, style="CardMuted.TLabel",
+                  wraplength=420, justify="left").pack(side="left", padx=(8, 0))
+        self._show_two_factor()
+        tk.Checkbutton(body, text="Also allow unencrypted connections "
+                       "(only for networks you trust)", variable=self.allow_plain,
+                       command=self._save_allow_plain, bg="#ffffff", fg="#1f1f1f",
+                       activebackground="#ffffff", selectcolor="#ffffff",
+                       highlightthickness=0).pack(anchor="w", pady=(10, 0))
         ttk.Button(body, text="Devices and files", style="Ghost.TButton",
                    command=lambda: __import__("webbrowser").open(
                        self._viewer_base() + "/ui")).pack(anchor="w", pady=(10, 0))
         ttk.Label(body, text="Start sharing first. Devices and files are also in the remote "
                   "screen under More.", style="CardMuted.TLabel",
                   wraplength=420).pack(anchor="w", pady=(4, 0))
+
+    def _save_allow_plain(self):
+        self.config_data["allowPlain"] = self.allow_plain.get()
+        _save_config(self.config_data)
+        if self.host_proc is not None:
+            self.status_callback("Stop and start sharing to apply this.")
+
+    def _show_two_factor(self):
+        on = os.path.exists(hostauth.TWO_FACTOR_FILE)
+        self.two_factor_btn.configure(text="Turn off" if on else "Set up…")
+        self.two_factor_text.set(
+            "On. Guests need the password and a code from your authenticator app."
+            if on else "Off. Add a code from your phone to the password.")
+
+    def change_two_factor(self):
+        binp = find_office_binary()
+        if not binp:
+            messagebox.showerror("Remote Setu", "office-rdp binary not found. Build it first.")
+            return
+        try:
+            if os.path.exists(hostauth.TWO_FACTOR_FILE):
+                if messagebox.askyesno("Remote Setu", "Turn off sign-in codes? The "
+                                       "password alone will then be enough."):
+                    subprocess.run([binp, "--two-factor", "off"], check=True,
+                                   capture_output=True, timeout=10)
+            else:
+                from . import two_factor
+                two_factor.set_up(self.winfo_toplevel(), binp)
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            messagebox.showerror("Remote Setu", f"Could not change sign-in codes: {exc}")
+        self._show_two_factor()
 
     def _viewer_base(self):
         return "http://127.0.0.1:" + str(self.port.get())
@@ -353,22 +425,22 @@ class OfficePanel(ttk.Frame):
     def start_host(self):
         binp = find_office_binary()
         if not binp:
-            messagebox.showerror("RDP Link", "office-rdp binary not found. Build it first.")
+            messagebox.showerror("Remote Setu", "office-rdp binary not found. Build it first.")
             return
         if self.host_proc is not None and self.host_proc.poll() is None:
             self._set_state("Already sharing", "#fAAD14")
             return
         password = self.password.get().strip()
         if not password:
-            messagebox.showerror("RDP Link", "Set an access password before sharing.")
+            messagebox.showerror("Remote Setu", "Set an access password before sharing.")
             return
         try:
             port = int(self.port.get())
         except (ValueError, tk.TclError):
-            messagebox.showerror("RDP Link", "Port must be a number from 1 to 65535.")
+            messagebox.showerror("Remote Setu", "Port must be a number from 1 to 65535.")
             return
         if not 1 <= port <= 65535:
-            messagebox.showerror("RDP Link", "Port must be between 1 and 65535.")
+            messagebox.showerror("Remote Setu", "Port must be between 1 and 65535.")
             return
         self.config_data.update({
             "port": port,
@@ -414,6 +486,8 @@ class OfficePanel(ttk.Frame):
                 "--display", str(self.display.get() or "0"),
                 "--parent-pid", str(os.getpid()),
                 "--password-file", password_file]
+        if self.allow_plain.get():
+            args.append("--no-tls")
         if self.rendezvous.get().strip():
             args += ["--rendezvous", self.rendezvous.get().strip()]
         try:
@@ -428,7 +502,7 @@ class OfficePanel(ttk.Frame):
             finally:
                 os.close(log_fd)
         except Exception as exc:
-            messagebox.showerror("RDP Link", str(exc))
+            messagebox.showerror("Remote Setu", str(exc))
             return
         self._set_buttons("running")
         self._set_state("Starting…", "#fAAD14")
@@ -447,9 +521,10 @@ class OfficePanel(ttk.Frame):
             if host_proc is None or host_proc.poll() is not None:
                 return                   # _watch_host reports the reason
             try:
+                base = f"http://127.0.0.1:{port}"
                 request = urllib.request.Request(
-                    f"http://127.0.0.1:{port}/info",
-                    headers={"X-Office-Password": password})
+                    base + "/info",
+                    headers=hostauth.auth_for(base, password).headers())
                 with urllib.request.urlopen(request, timeout=2) as response:
                     info = json.load(response)
                 lan = f"{info.get('lanIp', '')}:{info.get('port', port)}"
@@ -523,8 +598,8 @@ class OfficePanel(ttk.Frame):
         if not leftovers:
             return True
         if not messagebox.askyesno(
-                "RDP Link",
-                "Your screen is still being shared by an earlier RDP Link "
+                "Remote Setu",
+                "Your screen is still being shared by an earlier Remote Setu "
                 "window.\n\nStop that sharing now?", icon="warning"):
             return False
         if hostproc.stop(leftovers):
@@ -551,14 +626,14 @@ class OfficePanel(ttk.Frame):
             return
         subprocess.Popen(["open", "x-apple.systempreferences:com.apple."
                           "preference.security?Privacy_ScreenCapture"])
-        self._set_state("Turn on RDP Link in System Settings, then Try again. "
-                        "Reopen RDP Link if macOS asks.", "#fAAD14")
+        self._set_state("Turn on Remote Setu in System Settings, then Try again. "
+                        "Reopen Remote Setu if macOS asks.", "#fAAD14")
 
     def _allow_control(self):
         from .. import setupcheck
         setupcheck._tcc("request-accessibility")
         setupcheck._tcc("open-accessibility")
-        self._set_state("Turn on RDP Link under Accessibility, then stop and "
+        self._set_state("Turn on Remote Setu under Accessibility, then stop and "
                         "start sharing again.", "#fAAD14")
 
     def _host_ready(self, lan, wan, proc, can_control=True):
@@ -573,7 +648,7 @@ class OfficePanel(ttk.Frame):
                             "#fAAD14")
             if sys.platform == "darwin":
                 self.control_btn.pack(side="left", padx=(6, 0))
-        self.status_callback(f"RDP Link sharing on {lan}")
+        self.status_callback(f"Remote Setu sharing on {lan}")
 
     def stop_host(self):
         proc, self.host_proc = self.host_proc, None
@@ -587,7 +662,7 @@ class OfficePanel(ttk.Frame):
         self.wan_addr.set("—")
         self._set_buttons("idle")
         self._set_state("Not sharing", "#8c8c8c")
-        self.status_callback("RDP Link sharing stopped")
+        self.status_callback("Remote Setu sharing stopped")
 
     def _set_state(self, text, color):
         self.state_text.set(text)
@@ -597,40 +672,154 @@ class OfficePanel(ttk.Frame):
     def connect(self):
         target = self.target.get().strip()
         if not target:
-            selection = self.recent_box.curselection()
-            if selection:
-                target = self.recent_box.get(selection[0]).split("  —  ")[-1]
-        if not target:
-            messagebox.showerror("RDP Link", "Enter an address or RDP Link ID.")
+            if self.device_box.curselection():
+                self.connect_saved()
+                return
+            messagebox.showerror("Remote Setu", "Enter an address or Remote Setu ID.")
             return
         # Never fall back to this device's own sharing password: the remote
         # host has a different credential, and sending the wrong one only
         # produces a confusing 401.
         password = self.connect_password.get()
         if self.connect_password.incomplete():
-            messagebox.showerror("RDP Link", "Fill in the whole password.")
+            messagebox.showerror("Remote Setu", "Fill in the whole password.")
             return
         if not password:
             password = code_entry.ask(self.winfo_toplevel()) or ""
             if not password:
                 return
-        if target.replace(" ", "").isdigit() and len(target.replace(" ", "")) == 9:
-            self._resolve_peer(target, lambda found: self._connect_to(found, password))
+        peer_id = target.replace(" ", "")
+        is_id = peer_id.isdigit() and len(peer_id) == 9
+        if not self.save_device.get():
+            if is_id:
+                self._resolve_peer(target, lambda found: self._connect_to(found, password))
+            else:
+                self._connect_to(target, password)
             return
-        self._connect_to(target, password)
+        if is_id and not self.rendezvous.get().strip():
+            # On the local network the ID is enough; a relay is only needed
+            # for other places.
+            self.status_callback("Looking for the device on this network…")
+        device = devices.new(self.device_name.get() or target,
+                             "" if is_id else target, peer_id if is_id else "",
+                             self.rendezvous.get())
+        self._find_and_open(device, password, first_time=True)
 
     def _connect_to(self, target, password):
         if not target.startswith("http"):
             target = "http://" + target
-        self._remember(target)
         self._open_viewer(target, password)
+
+    # -- saved devices -------------------------------------------------------
+    def _selected_device(self):
+        selection = self.device_box.curselection()
+        return self.devices[selection[0]] if selection else None
+
+    def connect_saved(self):
+        device = self._selected_device()
+        if device is None:
+            messagebox.showinfo("Remote Setu", "Choose a saved device first.")
+            return
+        password = devices.load_password(device)
+        if not password:
+            password = code_entry.ask(self.winfo_toplevel()) or ""
+            if not password:
+                return
+        self._find_and_open(device, password)
+
+    def _find_and_open(self, device, password, first_time=False):
+        """Find the device wherever it is now, then open the viewer."""
+        if self._finding:
+            return
+        self._finding = True
+        found = dict(device, addresses=list(device["addresses"]))
+
+        def done(base, error):
+            self._finding = False
+            if error is not None:
+                self._not_found(device, password, error, first_time)
+                return
+            device.update(found)
+            self._store_device(device, password)
+            self._open_viewer(base, password)
+
+        self.status_callback(f"Connecting to {device['name']}…")
+        run_async(self, lambda: devices.find(found, password, find_office_binary()), done)
+
+    def _not_found(self, device, password, error, first_time):
+        self.status_callback(f"Could not connect to {device['name']}")
+        if not isinstance(error, devices.NotFound):
+            messagebox.showerror("Remote Setu", str(error))
+            return
+        where = ("Check the address and the password, and that it is sharing."
+                 if first_time else
+                 "Check that it is on and sharing. If its password was changed, "
+                 "enter the new one.")
+        if first_time:
+            messagebox.showerror("Remote Setu", f"Could not connect to {device['name']}. {where}")
+        elif messagebox.askyesno("Remote Setu", f"Could not connect to {device['name']}. "
+                                 f"{where}\n\nEnter a new password?"):
+            fresh = code_entry.ask(self.winfo_toplevel()) or ""
+            if fresh:
+                self._find_and_open(device, fresh)
+
+    def _store_device(self, device, password):
+        known = next((d for d in self.devices if d["id"] == device["id"]
+                      or (d["peerId"] and d["peerId"] == device["peerId"])), None)
+        if known is None:
+            self.devices.append(device)
+        elif known is not device:        # the same device was entered again
+            for address in reversed(device["addresses"]):
+                devices.remember_address(known, address)
+            if self.device_name.get().strip():
+                known["name"] = self.device_name.get().strip()
+            known["relay"] = device["relay"] or known["relay"]
+            device = known
+        if devices.load_password(device) != password:
+            if devices.save_password(device, password) == secrets.STORED_FILE:
+                self.status_callback(
+                    "No system keyring: the password is in a private, "
+                    "unencrypted file (" + secrets.secrets_file() + ")")
+        self._save_devices()
+        self.device_name.set("")
+        self.target.set("")
+
+    def _save_devices(self):
+        self.config_data["devices"] = self.devices
+        _save_config(self.config_data)
+        self._refresh_devices()
+
+    def rename_saved(self):
+        device = self._selected_device()
+        if device is None:
+            return
+        name = simpledialog.askstring("Remote Setu", "Name for this device:",
+                                      initialvalue=device["name"], parent=self)
+        if name and name.strip():
+            device["name"] = name.strip()
+            self._save_devices()
+
+    def remove_saved(self):
+        device = self._selected_device()
+        if device is None or not messagebox.askyesno(
+                "Remote Setu", f"Remove {device['name']} and its saved password?"):
+            return
+        self.devices.remove(device)
+        devices.forget(device)
+        self._save_devices()
+
+    def _refresh_devices(self):
+        self.device_box.delete(0, tk.END)
+        for device in self.devices:
+            where = device["addresses"][0] if device["addresses"] else "via relay"
+            self.device_box.insert(tk.END, f"  {device['name']}  —  {where}")
 
     def _resolve_peer(self, peer_id, on_found):
         """Find a peer's address through the relay, off the Tk thread."""
         rendezvous = self.rendezvous.get().strip()
         if not rendezvous:
             rendezvous = simpledialog.askstring(
-                "RDP Link", "Relay address to find this RDP Link ID:", parent=self
+                "Remote Setu", "Relay address to find this Remote Setu ID:", parent=self
             )
             if not rendezvous:
                 return
@@ -638,13 +827,13 @@ class OfficePanel(ttk.Frame):
 
         def done(found, error):
             if error is not None:
-                messagebox.showerror("RDP Link", f"Could not resolve peer: {error}")
+                messagebox.showerror("Remote Setu", f"Could not resolve peer: {error}")
             elif not found:
-                messagebox.showerror("RDP Link", "The relay could not find this device.")
+                messagebox.showerror("Remote Setu", "The relay could not find this device.")
             else:
                 on_found(found)
 
-        self.status_callback("Looking up the RDP Link ID…")
+        self.status_callback("Looking up the Remote Setu ID…")
         run_async(self, lambda: self._lookup_peer(rendezvous, peer_id), done)
 
     @staticmethod
@@ -684,7 +873,7 @@ class OfficePanel(ttk.Frame):
         def done(result, error):
             used_browser, argv = result if error is None else (False, None)
             if argv is None and not used_browser:
-                messagebox.showerror("RDP Link", "Could not open viewer")
+                messagebox.showerror("Remote Setu", "Could not open viewer")
             elif used_browser:
                 # The password is not handed to a browser in a URL.
                 self.status_callback(f"Opened {address} in the browser — "
@@ -694,20 +883,6 @@ class OfficePanel(ttk.Frame):
         # The Tk preflight starts a process; keep it off the Tk thread.
         run_async(self, lambda: open_viewer(address, password), done)
 
-    def _remember(self, address):
-        if address in self.recent:
-            self.recent.remove(address)
-        self.recent.insert(0, address)
-        self.recent = self.recent[:8]
-        self.config_data["recent"] = self.recent
-        _save_config(self.config_data)
-        self._refresh_recent()
-
-    def _refresh_recent(self):
-        self.recent_box.delete(0, tk.END)
-        for item in self.recent:
-            self.recent_box.insert(tk.END, item)
-
     # -- extra actions -------------------------------------------------------
     def show_pairing_code(self):
         binp = find_office_binary()
@@ -715,14 +890,14 @@ class OfficePanel(ttk.Frame):
             return
         def done(out, error):
             if error is not None:
-                messagebox.showerror("RDP Link", str(error))
+                messagebox.showerror("Remote Setu", str(error))
             else:
-                messagebox.showinfo("RDP Link pairing code", out or "No code returned")
+                messagebox.showinfo("Remote Setu pairing code", out or "No code returned")
         run_async(self, lambda: subprocess.check_output(
             [binp, "--pair-code"], text=True, timeout=5).strip(), done)
 
     def wake_on_lan(self):
-        mac = simpledialog.askstring("RDP Link", "MAC address (aa:bb:cc:dd:ee:ff):", parent=self)
+        mac = simpledialog.askstring("Remote Setu", "MAC address (aa:bb:cc:dd:ee:ff):", parent=self)
         if not mac:
             return
         binp = find_office_binary()
@@ -733,23 +908,23 @@ class OfficePanel(ttk.Frame):
             run_async(self, proc.wait)               # reap it
             self.status_callback(f"Wake packet sent to {mac}")
         except Exception as exc:
-            messagebox.showerror("RDP Link", str(exc))
+            messagebox.showerror("Remote Setu", str(exc))
 
     def unattended_access(self):
         binp = find_office_binary()
         if not binp:
             return
         if not messagebox.askyesno(
-            "RDP Link",
+            "Remote Setu",
             "Install the host agent as a background service so this device can be "
             "reached without the app open?",
         ):
             return
         def done(out, error):
             if error is not None:
-                messagebox.showerror("RDP Link", str(error))
+                messagebox.showerror("Remote Setu", str(error))
             else:
-                messagebox.showinfo("RDP Link", out or "Service installed.")
+                messagebox.showinfo("Remote Setu", out or "Service installed.")
         self.status_callback("Installing the background service…")
         run_async(self, lambda: subprocess.check_output(
             [binp, "--install-service"], text=True,

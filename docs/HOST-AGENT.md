@@ -1,4 +1,4 @@
-# Host agent (RDP Link)
+# Host agent (Remote Setu)
 
 Run:
 ```

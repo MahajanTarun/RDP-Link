@@ -9,6 +9,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -43,7 +44,8 @@ func LoadOrCreate(path, alias string) (*Identity, error) {
 		path = DefaultPath()
 	}
 	// #nosec G304 -- path is the app's own identity file, not remote input.
-	if data, err := os.ReadFile(path); err == nil {
+	data, readErr := os.ReadFile(path)
+	if readErr == nil {
 		var id Identity
 		if err := json.Unmarshal(data, &id); err == nil {
 			if id.PrivateB64 != "" {
@@ -69,7 +71,9 @@ func LoadOrCreate(path, alias string) (*Identity, error) {
 	// An identity file that exists but cannot be used is kept aside rather
 	// than overwritten: a new key means a new peer ID, and the old file may
 	// still be recoverable by hand.
-	if info, err := os.Stat(path); err == nil && info.Size() > 0 {
+	// A file that was missing a moment ago is not damaged: another copy of the
+	// app may have just made it.
+	if len(data) > 0 || (readErr != nil && !errors.Is(readErr, os.ErrNotExist)) {
 		_ = os.Rename(path, fmt.Sprintf("%s.corrupt-%d", path, time.Now().Unix()))
 	}
 	// create new
@@ -89,7 +93,13 @@ func LoadOrCreate(path, alias string) (*Identity, error) {
 		hn, _ := os.Hostname()
 		id.Alias = sanitizeAlias(hn)
 	}
-	if err := id.Save(path); err != nil {
+	err = id.save(path, true)
+	if errors.Is(err, os.ErrExist) {
+		// Another copy started at the same moment and was first: the device
+		// must have one ID, so use that one.
+		return LoadOrCreate(path, alias)
+	}
+	if err != nil {
 		return nil, err
 	}
 	return id, nil
@@ -121,6 +131,12 @@ func (id *Identity) Fingerprint() string {
 
 // Save persists identity to path with 0600 perms.
 func (id *Identity) Save(path string) error {
+	return id.save(path, false)
+}
+
+// save writes the file in one step. With onlyNew it reports os.ErrExist
+// instead of replacing a file that is already there.
+func (id *Identity) save(path string, onlyNew bool) error {
 	if path == "" {
 		path = DefaultPath()
 	}
@@ -131,9 +147,27 @@ func (id *Identity) Save(path string) error {
 	if err != nil {
 		return err
 	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+	// CreateTemp gives the file mode 0600 and a name of its own.
+	f, err := os.CreateTemp(filepath.Dir(path), "identity-*.tmp")
+	if err != nil {
 		return err
+	}
+	tmp := f.Name()
+	defer func() { _ = os.Remove(tmp) }()
+	_, err = f.Write(data)
+	if closeErr := f.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return err
+	}
+	if onlyNew {
+		// A hard link never replaces a file. Where the file system has no
+		// links, fall through to the rename.
+		err := os.Link(tmp, path)
+		if err == nil || errors.Is(err, os.ErrExist) {
+			return err
+		}
 	}
 	return os.Rename(tmp, path)
 }

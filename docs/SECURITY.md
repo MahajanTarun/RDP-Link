@@ -29,31 +29,66 @@ never send it at all. Login is a challenge-response:
    `{"nonce": ..., "proof": HMAC-SHA256(key = password, message = nonce)}`.
 3. The host answers with a session token, valid for 12 hours.
 
-Somebody listening on a plain-HTTP LAN link, or the operator of a relay, sees a
+Somebody listening on a plain-HTTP link, or the operator of a relay, sees a
 nonce and a proof that cannot be replayed and do not reveal the password. The
 browser viewer, the control panel, the desktop viewer and the CLI all log in
 this way and then authenticate with the session only.
 
 | Credential | Used by |
 | --- | --- |
-| `rdplink_sid` cookie (HttpOnly, SameSite=Strict) | Browsers, after `POST /session` |
+| `rdplink_ssid` cookie (HttpOnly, SameSite=Strict, Secure), or `rdplink_sid` on plain HTTP | Browsers, after `POST /session` |
 | `X-Rdp-Session: <session token>` | Desktop viewer and CLI (no cookie jar) |
 | `?token=<media token>` | Media players such as `ffplay` that cannot send headers |
-| `X-Office-Password: <password>` | Legacy clients, scripts, and the fallback for hosts without the challenge endpoint (older releases, the Android host) |
-
-Challenge-response protects the password from a passive listener. It is not a
-substitute for TLS: without `--tls` an active attacker on the path can still
-take over the session, or strip the challenge so that a client falls back to
-the password header.
+| `X-Office-Password: <password>` | Legacy clients, scripts, and the fallback for hosts without the challenge endpoint (older releases) |
 
 ### HTTPS on the host
 
-`office-rdp --host --tls` serves HTTPS with a self-signed certificate that is
-created once and reused, and prints its SHA-256 fingerprint. Guests verify that
-fingerprint: `rdp-link --connect https://host:8088 --tls-fingerprint AA:BB:...`
-pins it (a mismatch aborts the connection), and a browser shows it in the
-certificate warning. `--tls-cert` / `--tls-key` use a certificate from a CA
-instead.
+Since 0.3 connections from other devices are encrypted by default, on desktop
+and Android hosts. One port serves both kinds: the first byte of a connection
+shows whether it is TLS. A plain request from another device is redirected to
+HTTPS when it is for a page, and refused with status 426 otherwise. Plain HTTP
+is accepted only from the same machine, for the relay client, the launcher and
+SSH tunnels. `--no-tls` accepts it from everywhere again.
+
+The certificate is self-signed, created once and kept (on Android the key is
+made in the phone's key store and cannot leave it). Nobody vouches for it, so
+the login does. The answer to a challenge login contains
+
+    hostProof = HMAC-SHA256(password, "rdplink-host|" + nonce + "|" + SHA-256 of the certificate)
+
+Only the real host can make this, and it names the certificate it really uses.
+A machine in between has to show a certificate of its own, so the two do not
+match.
+
+| Guest | How it checks the host |
+| --- | --- |
+| Desktop app, CLI | Compares the host proof and stops on a mismatch. Never sends the password itself over an unverified connection. `--tls-fingerprint` pins a certificate by hand. |
+| Android viewer | Remembers the certificate on first use and warns when it changes. |
+| Browser | Cannot check. It shows its certificate warning; compare the fingerprint the host prints at start, or use `--tls-cert` / `--tls-key` with a certificate from a CA. |
+
+A host older than 0.3 has no encryption or proof. Guests still connect to it
+over plain HTTP, so an attacker who can change traffic could pretend to be an
+old host to a guest that has not used this device before. The login still does
+not reveal the password, but the session would not be private. A relay ends TLS
+itself, so the host proof does not apply there.
+
+### Sign-in codes (two-factor)
+
+`office-rdp --two-factor on`, or **Settings** in the desktop app, makes a secret
+for an authenticator app (RFC 6238, six digits, 30 seconds). After that:
+
+- a code is asked for only after the right password, so it does not help
+  anyone guess the password;
+- each code works once, and ten wrong codes pause all code logins for ten
+  minutes;
+- the password header alone is refused;
+- the host's own programs on the same account read the secret file and need no
+  code;
+- a damaged secret file refuses everyone instead of opening the door.
+
+The secret is in `two-factor.json` (`0600`) in the Remote Setu settings folder. Anyone who can read
+your account's files can read it. Recovery is `office-rdp --two-factor off` at
+the computer. Android hosts do not have this yet.
 
 ### View-only mode
 
@@ -144,10 +179,8 @@ nonces (expired entries swept) and 4,096 resolve-throttle entries.
 
 ## Known limitations
 
-- LAN traffic is plain HTTP unless the host runs with `--tls`. The password is
-  not sent, but screen frames and input are readable by anyone on the path.
-- The Android host has no challenge endpoint and no TLS; guests fall back to
-  the password header for it.
+- A browser cannot verify a device's own certificate; see *HTTPS on the host*.
+- The Android host has no sign-in codes.
 - **Peer IDs are nine digits.** That is short enough to search for a key that
   hashes to somebody else's ID, so the relay's key pin is what prevents
   impersonation. Run the relay with `--state-file` so pins survive a restart;

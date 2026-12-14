@@ -1,6 +1,6 @@
-# Releasing RDP Link
+# Releasing Remote Setu
 
-Version is `0.2.2` in:
+Version is `0.3.0` in:
 
 - `cmd/office-rdp/main.go` (`--version`)
 - `app/rdp_manager/__init__.py` (`__version__`) and `app/pyproject.toml` (`version`)

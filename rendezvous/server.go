@@ -16,7 +16,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/MahajanTarun/RDP-Link/core/peerauth"
+	"github.com/MahajanTarun/Remote-Setu/core/peerauth"
 	"github.com/gorilla/websocket"
 )
 
@@ -835,7 +835,7 @@ func RunWith(o Options) error {
 const clientHTML = `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>RDP Link relay</title>
+<title>Remote Setu relay</title>
 <style>
   body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center;
          background:#f5f5f5; color:rgba(0,0,0,.88);
@@ -847,9 +847,9 @@ const clientHTML = `<!DOCTYPE html>
   code { background:#fafafa; border:1px solid #f0f0f0; border-radius:4px; padding:1px 6px; }
 </style></head>
 <body><div class="card">
-<h1>RDP Link relay</h1>
-<p>This server connects RDP Link peers that are behind NAT or on a changing
+<h1>Remote Setu relay</h1>
+<p>This server connects Remote Setu peers that are behind NAT or on a changing
    public IP. A guest opens the host link that the host shows, for example
    <code>/t/123456789/</code>.</p>
-<p>Use the RDP Link app, the desktop viewer or any browser to open that link.</p>
+<p>Use the Remote Setu app, the desktop viewer or any browser to open that link.</p>
 </div></body></html>`

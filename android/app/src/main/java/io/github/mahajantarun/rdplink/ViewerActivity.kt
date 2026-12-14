@@ -1,6 +1,7 @@
 package io.github.mahajantarun.rdplink
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -10,7 +11,9 @@ import android.view.WindowInsetsController
 import android.Manifest
 import android.net.Uri
 import android.content.pm.PackageManager
+import android.net.http.SslError
 import android.webkit.PermissionRequest
+import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -29,6 +32,7 @@ class ViewerActivity : Activity() {
     private lateinit var web: WebView
     private var pendingRequest: PermissionRequest? = null
     private var allowedOrigin: Uri? = null
+    private var askBeforeTrust = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -37,7 +41,12 @@ class ViewerActivity : Activity() {
             finish()
             return
         }
-        val target = if (url.startsWith("http")) url else "http://$url"
+        var target = if (url.startsWith("http")) url else "http://$url"
+        askBeforeTrust = target.startsWith("https://", ignoreCase = true)
+        if (!askBeforeTrust && savedCertificate(Uri.parse(target)) != null) {
+            // It was encrypted last time, so never start on a plain page.
+            target = "https://" + target.substringAfter("://")
+        }
         allowedOrigin = Uri.parse(target)
 
         val root = FrameLayout(this)
@@ -83,6 +92,11 @@ class ViewerActivity : Activity() {
                 // navigation inside the host origin; external links must be
                 // opened by the user's normal browser, not this privileged
                 // WebView.
+                if (isUpgrade(destination)) {
+                    // The host moves every guest to its encrypted address.
+                    allowedOrigin = destination
+                    return false
+                }
                 if (!sameOrigin(destination)) {
                     android.widget.Toast.makeText(
                         this@ViewerActivity,
@@ -93,6 +107,12 @@ class ViewerActivity : Activity() {
                 }
                 return false
             }
+
+            override fun onReceivedSslError(
+                view: WebView,
+                handler: SslErrorHandler,
+                error: SslError
+            ) = checkCertificate(handler, error)
         }
         web.webChromeClient = object : WebChromeClient() {
             override fun onPermissionRequest(request: PermissionRequest) {
@@ -128,6 +148,67 @@ class ViewerActivity : Activity() {
         web.loadUrl(target)
 
         enterImmersive()
+    }
+
+    // -- host certificate ----------------------------------------------------
+    // Hosts make their own certificate, so no authority vouches for it. The
+    // first one seen is remembered and any change is shown, as SSH does.
+    private val known by lazy { getSharedPreferences("host_certificates", MODE_PRIVATE) }
+
+    private fun certificateKey(uri: Uri) =
+        "${uri.host.orEmpty().lowercase(java.util.Locale.ROOT)}:${effectivePort(uri)}"
+
+    private fun savedCertificate(uri: Uri): String? = known.getString(certificateKey(uri), null)
+
+    private fun checkCertificate(handler: SslErrorHandler, error: SslError) {
+        val uri = Uri.parse(error.url)
+        val certificate = error.certificate.x509Certificate
+        if (certificate == null || !sameOrigin(uri)) {
+            handler.cancel()
+            return
+        }
+        val seen = SecureLink.sha256Hex(certificate.encoded)
+        val saved = savedCertificate(uri)
+        // A certificate known from another address is the same device moved.
+        if (saved == seen || (saved == null && !askBeforeTrust) ||
+            (saved == null && known.all.containsValue(seen))) {
+            known.edit().putString(certificateKey(uri), seen).apply()
+            handler.proceed()
+            return
+        }
+        val moved = saved != null && known.all.containsValue(seen)
+        val message = when {
+            moved -> "Another of your devices now answers at this address."
+            saved != null -> "The security certificate of this device has changed. This is " +
+                "normal after the app was reinstalled there. If it was not, someone may be " +
+                "intercepting the connection."
+            else -> "The certificate of this address is not signed by a known authority. " +
+                "Continue only if it is your own device."
+        }
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
+            .setTitle("Check this device")
+            .setMessage(
+                "$message\n\nFingerprint: " +
+                    seen.uppercase(java.util.Locale.ROOT).chunked(2).joinToString(":")
+            )
+            .setPositiveButton("Continue") { _, _ ->
+                known.edit().putString(certificateKey(uri), seen).apply()
+                handler.proceed()
+            }
+            .setNegativeButton("Stop") { _, _ ->
+                handler.cancel()
+                finish()
+            }
+            .setCancelable(false)
+            .show()
+    }
+
+    private fun isUpgrade(candidate: Uri): Boolean {
+        val expected = allowedOrigin ?: return false
+        return expected.scheme.equals("http", ignoreCase = true) &&
+            candidate.scheme.equals("https", ignoreCase = true) &&
+            candidate.host.equals(expected.host, ignoreCase = true) &&
+            effectivePort(candidate) == effectivePort(expected)
     }
 
     private fun sameOrigin(candidate: Uri): Boolean {

@@ -1,4 +1,4 @@
-"""RDP Link guest viewer (Tk).
+"""Remote Setu guest viewer (Tk).
 
 Connects to a host agent over HTTP, renders screen frames, forwards mouse and
 keyboard input, and syncs the clipboard. Works against the desktop Go agent and
@@ -23,7 +23,7 @@ import urllib.request
 import webbrowser
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
-from rdp_manager import hostauth
+from rdp_manager import framedelta, hostauth
 from rdp_manager.ui import code_entry
 from rdp_manager.logo import LOGO_PNG
 
@@ -125,17 +125,20 @@ class InputSender:
     """
 
     def __init__(self, host_url, password, stop_event):
-        self.host_url = host_url.rstrip("/")
         self.password = password
         self.stop = stop_event
         self.queue = queue.Queue(maxsize=256)
         self._conn = None
-        self._parts = urllib.parse.urlsplit(self.host_url)
-        self._prefix = self._parts.path.rstrip("/")
+        self.set_host(host_url)
         self._thread = threading.Thread(target=self._run, daemon=True)
 
     def start(self):
         self._thread.start()
+
+    def set_host(self, host_url):
+        self.host_url = host_url.rstrip("/")
+        self._parts = urllib.parse.urlsplit(self.host_url)
+        self._prefix = self._parts.path.rstrip("/")
 
     def send(self, payload):
         """Queue an event; the oldest event is dropped when the queue is full."""
@@ -203,7 +206,8 @@ class InputSender:
         port = self._parts.port or (443 if self._parts.scheme == "https" else 80)
         if self._parts.scheme == "https":
             return http.client.HTTPSConnection(
-                host, port, timeout=3, context=hostauth.connection_context())
+                host, port, timeout=3,
+                context=hostauth.connection_context(self.host_url))
         return http.client.HTTPConnection(host, port, timeout=3)
 
     def _close(self):
@@ -221,9 +225,12 @@ class Viewer:
         # A self-signed host is trusted by its pinned fingerprint only.
         hostauth.install_pin(self.host_url,
                              os.environ.get("RDPLINK_TLS_FINGERPRINT", ""))
-        self._settings = _load_viewer_settings(self.host_url)
+        # The address as given names the saved window settings; host_url may
+        # change to the encrypted address once the host has answered.
+        self._given_url = self.host_url
+        self._settings = _load_viewer_settings(self._given_url)
         self.root = tk.Tk()
-        self.root.title(f"RDP Link — {self.host_url}")
+        self.root.title(f"Remote Setu — {self.host_url}")
         self.root.geometry(self._settings.get("geometry", "1200x760"))
         self.root.minsize(480, 360)
         self.root.configure(bg=BG)
@@ -262,9 +269,9 @@ class Viewer:
         brand.pack(side="left", padx=(16, 0), pady=8)
         self._logo = tk.PhotoImage(data=LOGO_PNG).subsample(4)
         tk.Label(brand, image=self._logo, bg=SURFACE).pack(side="left", padx=(0, 8))
-        tk.Label(brand, text="RDP", bg=SURFACE, fg=TEXT,
+        tk.Label(brand, text="Remote", bg=SURFACE, fg=TEXT,
                  font=("TkDefaultFont", 15, "bold")).pack(side="left")
-        tk.Label(brand, text="Link", bg=SURFACE, fg=ACCENT,
+        tk.Label(brand, text="Setu", bg=SURFACE, fg=ACCENT,
                  font=("TkDefaultFont", 15, "bold")).pack(side="left")
 
         self.status = tk.Label(toolbar, text="Connecting…", bg=WARN_SOFT,
@@ -312,6 +319,7 @@ class Viewer:
                                    self._sender_stop)
         self._sender.start()
         self._frame_path = "/frame.jpg" if HAVE_PIL else "/frame.png"
+        self._delta = framedelta.Picture() if HAVE_PIL else None
         self._tmp = tempfile.NamedTemporaryFile(
             suffix=".jpg" if HAVE_PIL else ".png", delete=False)
         self._tmp.close()
@@ -393,7 +401,7 @@ class Viewer:
 
     def _on_mode_change(self):
         self._settings["mode"] = self.zoom_var.get()
-        _save_viewer_settings(self.host_url, self._settings)
+        _save_viewer_settings(self._given_url, self._settings)
         self._render_current()
 
     def _match_window(self):
@@ -565,6 +573,17 @@ class Viewer:
     def _wait(self, seconds):
         self._sender_stop.wait(seconds)
 
+    def _settle_link(self):
+        """Switch to the encrypted address when the host has one."""
+        try:
+            secure = hostauth.secure_base(self.host_url, timeout=5)
+        except Exception:
+            return                       # offline: tried again after a pause
+        if secure != self.host_url:
+            self._drop_connection()
+            self._sender.set_host(secure)
+            self.host_url = secure
+
     def _sign_in_problem(self):
         """Why no request may be sent yet: "" when signed in."""
         if not self.password:
@@ -583,12 +602,24 @@ class Viewer:
                 self._on_tk(self._ask_password)
             while self._asking and not self._stop:
                 self._wait(0.2)
+        elif problem == "code":
+            if not self._asking:
+                self._asking = True
+                self._on_tk(self._ask_code)
+            while self._asking and not self._stop:
+                self._wait(0.2)
+        elif problem == "impostor":
+            self._on_tk(self._set_status, "Stopped: this is not the device it "
+                        "claims to be, or someone is intercepting the connection",
+                        "error")
+            self._wait(15)
         elif problem == "busy":
             self._on_tk(self._set_status, "Too many attempts. Trying again soon…", "error")
             self._wait(20)
         else:
             self._on_tk(self._set_status, "Can't reach the device. Retrying…", "error")
             self._wait(2)
+            self._settle_link()
 
     def _ask_password(self):
         tried = bool(self.password)
@@ -606,8 +637,21 @@ class Viewer:
         self._set_status("Connecting…", "connecting")
         self._asking = False
 
+    def _ask_code(self):
+        auth = hostauth.auth_for(self.host_url, self.password)
+        self._set_status("Sign-in code needed", "connecting")
+        value = code_entry.ask_sign_in_code(
+            self.root, again=auth.code_refused)
+        if not value:
+            self._close()
+            return
+        auth.give_code(value)
+        self._set_status("Connecting…", "connecting")
+        self._asking = False
+
     def _loop(self):
         etag = ""
+        self._settle_link()
         while not self._stop:
             problem = self._sign_in_problem()
             if problem:
@@ -615,7 +659,10 @@ class Viewer:
                 continue
             try:
                 status, reply, data, spent = self._get_frame(etag)
-                if status == 304:
+                if status == 404 and self._delta is not None:
+                    self._delta = None       # an older host: whole pictures
+                    continue
+                if status in (204, 304):
                     self._signed_in()
                     if spent < 0.1:      # an older host that does not wait
                         self._wait(POLL_MS / 1000.0)
@@ -647,7 +694,12 @@ class Viewer:
                     age = 0.0
                 if HAVE_PIL:
                     # Decode off the Tk thread; only drawing stays on it.
-                    data = Image.open(io.BytesIO(data)).convert("RGB")
+                    if (self._delta is not None and "octet-stream"
+                            in (reply.get("Content-Type") or "")):
+                        data = self._delta.apply(data)
+                    else:
+                        self._delta = None
+                        data = Image.open(io.BytesIO(data)).convert("RGB")
                 self._offer(data, got - age)
             except Exception:
                 self._drop_connection()
@@ -657,6 +709,8 @@ class Viewer:
     # One connection is kept open: a new one per picture adds a delay.
     def _drop_connection(self):
         conn, self._conn = self._conn, None
+        if self._delta is not None:
+            self._delta.reset()
         if conn is not None:
             try:
                 conn.close()
@@ -673,13 +727,16 @@ class Viewer:
                     if parts.scheme == "https":
                         self._conn = http.client.HTTPSConnection(
                             parts.hostname, parts.port or 443, timeout=5,
-                            context=hostauth.connection_context())
+                            context=hostauth.connection_context(self.host_url))
                     else:
                         self._conn = http.client.HTTPConnection(
                             parts.hostname, parts.port or 80, timeout=5)
                 started = time.time()
-                self._conn.request("GET", parts.path.rstrip("/") + self._frame_path
-                                   + "?wait=1", headers=headers)
+                path = self._frame_path + "?wait=1"
+                if self._delta is not None:
+                    path = "/frame.delta?wait=1&since=" + self._delta.tag
+                self._conn.request("GET", parts.path.rstrip("/") + path,
+                                   headers=headers)
                 response = self._conn.getresponse()
                 return (response.status, response.headers, response.read(),
                         time.time() - started)
@@ -942,12 +999,12 @@ class Viewer:
                         {"Content-Type": "multipart/form-data; boundary=" + boundary}),
                 )
                 urllib.request.urlopen(request, timeout=30)
-                messagebox.showinfo("RDP Link", "Upload complete")
+                messagebox.showinfo("Remote Setu", "Upload complete")
         except Exception as exc:
-            messagebox.showerror("RDP Link", str(exc))
+            messagebox.showerror("Remote Setu", str(exc))
 
     def _download_file(self):
-        name = simpledialog.askstring("RDP Link", "File name on the remote device:")
+        name = simpledialog.askstring("Remote Setu", "File name on the remote device:")
         if not name:
             return
         try:
@@ -960,9 +1017,9 @@ class Viewer:
             if path:
                 with open(path, "wb") as fh:
                     fh.write(data)
-                messagebox.showinfo("RDP Link", "Download complete")
+                messagebox.showinfo("Remote Setu", "Download complete")
         except Exception as exc:
-            messagebox.showerror("RDP Link", str(exc))
+            messagebox.showerror("Remote Setu", str(exc))
 
     def _close(self):
         self._stop = True
@@ -986,7 +1043,7 @@ class Viewer:
         try:
             self._settings["geometry"] = self.root.geometry()
             self._settings["mode"] = self.zoom_var.get()
-            _save_viewer_settings(self.host_url, self._settings)
+            _save_viewer_settings(self._given_url, self._settings)
         except Exception:
             pass
         try:
@@ -1022,14 +1079,14 @@ def probe(host_url, password=None):
     base = host_url.rstrip("/")
     if not base.startswith("http"):
         base = "http://" + base
-    url = base + "/frame.jpg"
     try:
         hostauth.install_pin(base, os.environ.get("RDPLINK_TLS_FINGERPRINT", ""))
+        base = hostauth.secure_base(base)
     except Exception as exc:
         print(f"probe: {exc}", file=sys.stderr)
         return 1
     request = urllib.request.Request(
-        url, headers=hostauth.auth_for(base, password).headers())
+        base + "/frame.jpg", headers=hostauth.auth_for(base, password).headers())
     try:
         with urllib.request.urlopen(request, timeout=10) as response:
             data = response.read()

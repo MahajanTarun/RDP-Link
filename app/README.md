@@ -1,11 +1,11 @@
-> **Note — this is the legacy desktop launcher.** The current RDP Link
+> **Note — this is the legacy desktop launcher.** The current Remote Setu
 > products (host agent, browser/Android viewers, Android host, headless CLI,
 > rendezvous/relay server) live in this repository's top level; see
-> [`../README.md`](../README.md) for the 0.2.2 release covering macOS, Linux,
+> [`../README.md`](../README.md) for the 0.3.0 release covering macOS, Linux,
 > Windows **and Android** in both host and guest roles. The document below
 > describes only the legacy FreeRDP/xrdp launcher kept in this directory.
 
-# 🔗 RDP Link
+# 🔗 Remote Setu
 
 **Lightweight remote access.**
 *Open source · Fast · Minimal*
@@ -17,7 +17,7 @@ session uses your local hardware. For the current cross-platform product
 (macOS, Linux, Windows, Android — host and guest), see the repository root.
 
 Powered by FreeRDP. The GUI is a thin launcher with **zero runtime
-dependencies beyond Python/Tk** — connecting through RDP Link feels exactly
+dependencies beyond Python/Tk** — connecting through Remote Setu feels exactly
 like launching `sdl-freerdp` yourself, minus the typing.
 
 ```
@@ -74,7 +74,7 @@ like launching `sdl-freerdp` yourself, minus the typing.
 ### One command (macOS and Linux)
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/YOURORG/RDP-Link/main/install.sh \
+curl -fsSL https://raw.githubusercontent.com/YOURORG/Remote-Setu/main/install.sh \
      -o /tmp/rdplink-install.sh && bash /tmp/rdplink-install.sh guest
 ```
 
@@ -142,7 +142,7 @@ so old profiles and passwords carry over untouched.
 The launcher is also a full headless client — no GUI, no tkinter, no display:
 
 ```sh
-rdp-link --id                        # 9-digit RDP Link ID
+rdp-link --id                        # 9-digit Remote Setu ID
 rdp-link --status [--json]           # local status, or --status HOST
 rdp-link --share --port 8088         # share this screen, headless
 rdp-link --connect HOST:8088         # connect + verify
@@ -165,10 +165,10 @@ Put `rdp-link` on PATH on every desktop:
 
 ```sh
 # macOS .pkg already installs /usr/local/bin/rdp-link; for the .dmg:
-"/Applications/RDP Link.app/Contents/MacOS/rdp-link" --install-cli
+"/Applications/Remote Setu.app/Contents/MacOS/rdp-link" --install-cli
 
 # Windows (PowerShell), if the installer PATH is not present yet:
-& "C:\Program Files\RDP Link\rdp-link.exe" --install-cli
+& "C:\Program Files\Remote Setu\rdp-link.exe" --install-cli
 
 # Linux tarball:
 ./rdp-link --install-cli

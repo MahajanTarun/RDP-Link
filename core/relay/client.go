@@ -23,7 +23,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/MahajanTarun/RDP-Link/core/peerauth"
+	"github.com/MahajanTarun/Remote-Setu/core/peerauth"
 	"github.com/gorilla/websocket"
 )
 

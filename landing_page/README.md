@@ -11,7 +11,7 @@ cd landing_page && python3 -m http.server 8000
 ## Publishing
 
 Every change to this folder on `main` is published to
-<https://mahajantarun.github.io/RDP-Link/> by `.github/workflows/pages.yml`.
+<https://mahajantarun.github.io/Remote-Setu/> by `.github/workflows/pages.yml`.
 
 ## Google Analytics
 
@@ -36,7 +36,7 @@ Mark `download_click` as a key event in Analytics to measure conversions.
 ## Search engines
 
 The title, description, share image, sitemap and structured data use
-`https://mahajantarun.github.io/RDP-Link/`. If the site moves, replace that
+`https://mahajantarun.github.io/Remote-Setu/`. If the site moves, replace that
 address in `index.html`, `robots.txt` and `sitemap.xml`. After publishing, add
 the site to Google Search Console and submit `sitemap.xml`. On a GitHub project
 address crawlers do not read `robots.txt`, so submitting the sitemap matters.

@@ -332,7 +332,7 @@ class InputAccessibilityService : AccessibilityService() {
         shadowNode = null
         try {
             val manager = getSystemService(ClipboardManager::class.java) ?: return
-            val clip = ClipData.newPlainText("RDP Link", text)
+            val clip = ClipData.newPlainText("Remote Setu", text)
             clip.description.extras = PersistableBundle().apply {
                 putBoolean("android.content.extra.IS_SENSITIVE", true)
             }

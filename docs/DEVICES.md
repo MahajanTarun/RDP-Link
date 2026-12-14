@@ -1,6 +1,6 @@
 # Device bridge: audio, camera, serial, ports and USB
 
-RDP Link exposes optional host devices to guests. Everything is off by default,
+Remote Setu exposes optional host devices to guests. Everything is off by default,
 requires the host password, and reports availability through
 `GET /capabilities` (authenticated).
 

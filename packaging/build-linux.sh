@@ -71,7 +71,7 @@ here="\$(cd "\$(dirname "\$0")" && pwd)"
 case "\$(uname -m)" in
   x86_64|amd64) arch=amd64 ;;
   aarch64|arm64) arch=arm64 ;;
-  *) echo "RDP Link: unsupported architecture \$(uname -m)" >&2; exit 1 ;;
+  *) echo "Remote Setu: unsupported architecture \$(uname -m)" >&2; exit 1 ;;
 esac
 exec "\$here/${dir}${stem}-\$arch" "\$@"
 LAUNCHER

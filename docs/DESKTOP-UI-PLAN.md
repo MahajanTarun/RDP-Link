@@ -1,4 +1,4 @@
-# RDP Link — Desktop (Tk) UI Enhancement Plan
+# Remote Setu — Desktop (Tk) UI Enhancement Plan
 
 > **Status:** Plan only. No code changes. Awaiting approval before implementation.
 > Companion mockup: `docs/mockups/desktop-launcher.svg`.
@@ -16,14 +16,14 @@ host/viewer wire protocol.
 | Surface | File | Current layout |
 |---|---|---|
 | Launcher | `ui/app.py` | Header, footer action bar, `OfficePanel` (two cards), `Treeview` profile table |
-| RDP Link panel | `ui/office_panel.py` | Two side-by-side cards (This device, Connect) with all fields inline |
+| Remote Setu panel | `ui/office_panel.py` | Two side-by-side cards (This device, Connect) with all fields inline |
 | Viewer | `office_viewer.py` | Toolbar (chips), canvas, footer; zoom via Combobox; devices open in browser |
 | Dialogs | `ui/dialogs.py`, `setup.py`, `editor.py` | Modal dialogs (already good) |
 
 Pain points:
 - All host fields (password, port, display, rendezvous, password regen) are inline
   in the "This device" card.
-- RDP profiles table and RDP Link panel compete for vertical space.
+- RDP profiles table and Remote Setu panel compete for vertical space.
 - Viewer zoom is a dropdown only (no slider), and device control leaves the
   desktop app for the browser.
 - No dark mode.
@@ -35,12 +35,12 @@ Pain points:
 | Tab | Contents |
 |---|---|
 | **Profiles** | Existing `Treeview` profile table + footer actions (Connect/Edit/Delete) |
-| **RDP Link** | `OfficePanel` reorganised into sub-tabs (see 2.2) |
+| **Remote Setu** | `OfficePanel` reorganised into sub-tabs (see 2.2) |
 | **Settings** | Permissions, receivers, preferences, dark mode toggle, about |
 
-This keeps the profile workflow untouched while giving RDP Link its own space.
+This keeps the profile workflow untouched while giving Remote Setu its own space.
 
-### 2.2 RDP Link panel — sub-tabs (`ttk.Notebook`)
+### 2.2 Remote Setu panel — sub-tabs (`ttk.Notebook`)
 
 | Sub-tab | Contents |
 |---|---|
@@ -74,7 +74,7 @@ This keeps the profile workflow untouched while giving RDP Link its own space.
 
 ```mermaid
 flowchart TD
-    A[Open app] --> B[Tab: Profiles or RDP Link]
+    A[Open app] --> B[Tab: Profiles or Remote Setu]
     B --> C[Sub-tab: Share]
     C --> D[Review ID / addresses / password]
     D --> E{Advanced?}
@@ -104,8 +104,8 @@ Phase 1 — Launcher restructure (medium risk):
 - Keep profile table visible; do not move it yet.
 
 Phase 2 — Top-level notebook (medium risk):
-- Add top-level `ttk.Notebook` (Profiles / RDP Link / Settings).
-- Move profile table into Profiles tab; move office panel into RDP Link tab.
+- Add top-level `ttk.Notebook` (Profiles / Remote Setu / Settings).
+- Move profile table into Profiles tab; move office panel into Remote Setu tab.
 
 Phase 3 — Viewer zoom slider + segmented control (low risk):
 - Replace zoom Combobox with segmented + `ttk.Scale`; persist mode.

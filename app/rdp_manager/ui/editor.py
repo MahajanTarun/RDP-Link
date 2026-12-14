@@ -120,7 +120,7 @@ class ProfileEditor(tk.Toplevel):
         self._files_var = tk.BooleanVar(value=profile.get("fileTransfer", True))
         ttk.Checkbutton(cf, text="Share clipboard (copy / paste)",
                         variable=self._clip_var).pack(anchor="w")
-        ttk.Checkbutton(cf, text="Share the \"RDP Link Shared\" folder "
+        ttk.Checkbutton(cf, text="Share the \"Remote Setu Shared\" folder "
                                  "(\\tsclient\\MacFiles, enables file copy/paste)",
                         variable=self._files_var).pack(anchor="w", pady=(4, 0))
 

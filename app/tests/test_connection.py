@@ -12,10 +12,11 @@ BASE = {"id": "t", "name": "T", "host": "1.2.3.4", "port": "3389",
         "fileTransfer": True, "stdinPass": True, "certTofu": True}
 
 
-def test_full_profile():
+def test_full_profile(monkeypatch):
+    monkeypatch.setattr("os.path.isdir", lambda path: False)
     a = build_args(BASE, stdin_pass=True)
     assert a == ["/v:1.2.3.4:3389", "/u:u", "/smart-sizing", "/sound",
-                 "/clipboard", f"/drive:MacFiles,{HOME}/RDP Link Shared", "/cert:tofu",
+                 "/clipboard", f"/drive:MacFiles,{HOME}/Remote Setu Shared", "/cert:tofu",
                  "/from-stdin"]
 
 

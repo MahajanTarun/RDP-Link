@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>RDP Link — This device</title>
+<title>Remote Setu — This device</title>
 <style>
   :root {
     color-scheme: light;
@@ -160,7 +160,7 @@
 </head>
 <body>
 <header>
-  <div class="brand"><img class="mark" src="logo.png" alt="" />RDP <span>Link</span></div>
+  <div class="brand"><img class="mark" src="logo.png" alt="" />Remote <span>Setu</span></div>
   <div id="state" class="pill">Sharing</div>
   <div style="flex:1"></div>
   <button id="openViewer">Open viewer</button>
@@ -179,7 +179,7 @@
     <div class="grid">
       <section class="card">
         <h2>Share this screen (Host)</h2>
-        <div class="label">RDP Link ID</div>
+        <div class="label">Remote Setu ID</div>
         <div class="value">
           <span id="peerId" class="peer">—</span>
           <button data-copy="peerId">Copy</button>
@@ -190,7 +190,7 @@
           <button data-copy="lan">Copy</button>
         </div>
         <p class="hint" style="margin-top:4px">Use this when the guest is on the same LAN/Wi-Fi.</p>
-        <div class="label">RDP Link ID / WAN address (internet or relay)</div>
+        <div class="label">Remote Setu ID / WAN address (internet or relay)</div>
         <div class="value">
           <code id="wan">—</code>
           <button data-copy="wan">Copy</button>
@@ -205,7 +205,7 @@
         <div class="row">
           <button class="danger" id="stop">Stop sharing</button>
         </div>
-        <p class="hint">Guests connect with the RDP Link ID through a rendezvous server, or
+        <p class="hint">Guests connect with the Remote Setu ID through a rendezvous server, or
           with the LAN address directly. Every request needs this password.</p>
       </section>
       <section class="card">
@@ -221,7 +221,7 @@
   <section id="sec-connect" class="section">
     <div class="card" style="max-width:560px">
       <h2>Connect to a device (Guest)</h2>
-      <div class="label">Address, or 9-digit RDP Link ID</div>
+      <div class="label">Address, or 9-digit Remote Setu ID</div>
       <input id="target" placeholder="192.168.1.20:8088 or 123 456 789" />
       <div class="label">Password</div>
       <input id="targetPw" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Access password" />
@@ -363,7 +363,7 @@
     return /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{12}$/.test(bare)
       ? bare.slice(0, 4) + '-' + bare.slice(4, 8) + '-' + bare.slice(8) : pw;
   }
-  async function login(pw) {
+  async function login(pw, code = '') {
     pw = canonical(pw);
     try {
       const ch = await fetch('session/challenge', { cache: 'no-store', credentials: 'same-origin' });
@@ -376,9 +376,14 @@
         const res = await fetch('session', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ nonce, proof: hmacSha256Hex(pw, nonce) }),
+          body: JSON.stringify({ nonce, proof: hmacSha256Hex(pw, nonce), code }),
           credentials: 'same-origin'
         });
+        if (!res.ok && res.headers.get('X-Rdp-Need') === 'code') {
+          const typed = prompt(code ? 'That code did not work. Enter the next one:'
+            : 'Six-digit code from your authenticator app:');
+          return typed ? login(pw, typed.trim()) : false;
+        }
         return res.ok;
       }
       const res = await fetch('session', {
@@ -428,7 +433,7 @@
   async function load() {
     try {
       if (!password) {
-        password = prompt('Enter the RDP Link access password:') || '';
+        password = prompt('Enter the Remote Setu access password:') || '';
         if (!password) throw new Error('password required');
       }
       if (!await startSession()) throw new Error('session rejected');
@@ -482,7 +487,7 @@
   $('connect').addEventListener('click', () => {
     let target = $('target').value.trim();
     const pw = $('targetPw').value;
-    if (!target) { toast('Enter an address or RDP Link ID'); return; }
+    if (!target) { toast('Enter an address or Remote Setu ID'); return; }
     if (/^\d{3}\s?\d{3}\s?\d{3}$/.test(target)) {
       toast('Resolving through the rendezvous server is done by the desktop launcher');
       return;

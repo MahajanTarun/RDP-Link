@@ -72,7 +72,7 @@
                     style="@style/OfficeLabel"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="RDP Link ID" />
+                    android:text="Remote Setu ID" />
 
                 <TextView
                     android:id="@+id/peerId"

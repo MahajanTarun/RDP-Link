@@ -89,10 +89,15 @@ def test_connect_does_not_probe_devices(monkeypatch):
 
 
 def test_share_dir_defaults_to_a_dedicated_folder():
-    assert share_dir({}, home="/h") == "/h/RDP Link Shared"
+    assert share_dir({}, home="/h") == "/h/Remote Setu Shared"
     assert share_dir({"shareDir": "~"}, home="/h") == "/h"
     assert share_dir({"shareDir": "~/Work"}, home="/h") == "/h/Work"
     assert share_dir({"shareDir": "/data"}, home="/h") == "/data"
+
+
+def test_share_dir_keeps_the_folder_from_before_the_rename(tmp_path):
+    (tmp_path / "RDP Link Shared").mkdir()
+    assert share_dir({}, home=str(tmp_path)) == str(tmp_path / "RDP Link Shared")
 
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="macOS path")

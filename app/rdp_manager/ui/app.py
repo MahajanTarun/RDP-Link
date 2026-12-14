@@ -15,7 +15,7 @@ from ..profiles import ProfileStore, normalize
 from ..viewer_launch import open_viewer
 from .dialogs import PasswordPrompt
 from .editor import ProfileEditor
-from . import code_entry, run_async
+from . import code_entry, draw_when_shown, run_async
 from .office_panel import OfficePanel
 from .setup import SetupDialog
 
@@ -26,12 +26,13 @@ class UbuntuRDPApp:
         logutil.cleanup()
 
         self.root = tk.Tk()
+        draw_when_shown(self.root)
         self.root.title(APP_NAME)
         self.root.geometry("1040x860")
         self.root.minsize(920, 700)
 
         self._status_var = tk.StringVar(value="Ready")
-        self._office_var = tk.StringVar(value="RDP Link ID: run office-rdp --id")
+        self._office_var = tk.StringVar(value="Remote Setu ID: run office-rdp --id")
         self._office_proc = None
         self._style_ui()
         self._build_ui()
@@ -135,7 +136,7 @@ class UbuntuRDPApp:
             side="left", padx=(0, 12))
         title_box = ttk.Frame(brand, style="Header.TFrame")
         title_box.pack(side="left")
-        ttk.Label(title_box, text="RDP Link",
+        ttk.Label(title_box, text="Remote Setu",
                   style="HeaderTitle.TLabel").pack(anchor="w")
         ttk.Label(title_box, text="Remote access to your own devices",
                   style="HeaderSub.TLabel").pack(anchor="w", pady=(2, 0))
@@ -215,17 +216,17 @@ class UbuntuRDPApp:
                                command=logutil.open_log)
         self._menu.add_command(label="Check Permissions…",
                                command=self.check_permissions)
-        self._menu.add_command(label="RDP Link: Connect to host…",
+        self._menu.add_command(label="Remote Setu: Connect to host…",
                                command=self.connect_office_host)
-        self._menu.add_command(label="RDP Link: Connect by ID…",
+        self._menu.add_command(label="Remote Setu: Connect by ID…",
                                command=self.connect_office_peer_id)
-        self._menu.add_command(label="RDP Link: Browse hosts…",
+        self._menu.add_command(label="Remote Setu: Browse hosts…",
                                command=self.browse_office_hosts)
-        self._menu.add_command(label="RDP Link: Open remote screen…",
+        self._menu.add_command(label="Remote Setu: Open remote screen…",
                                command=self.open_web_guest)
-        self._menu.add_command(label="RDP Link: Generate pairing code",
+        self._menu.add_command(label="Remote Setu: Generate pairing code",
                                command=self.generate_pairing_code)
-        self._menu.add_command(label="RDP Link: Wake on LAN…",
+        self._menu.add_command(label="Remote Setu: Wake on LAN…",
                                command=self.wake_on_lan)
         self._menu.add_separator()
         self._menu.add_command(label="Delete", command=self.delete_profile)
@@ -495,7 +496,7 @@ class UbuntuRDPApp:
             if p:
                 return p
         candidates = [
-            os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "..", "dist", "macos", "RDP Link.app", "Contents", "MacOS", "office-rdp"),
+            os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "..", "dist", "macos", "Remote Setu.app", "Contents", "MacOS", "office-rdp"),
         ]
         for c in candidates:
             if os.path.exists(c):
@@ -503,8 +504,8 @@ class UbuntuRDPApp:
         return None
 
     def connect_office_peer_id(self):
-        peer_id = simpledialog.askstring("RDP Link", "RDP Link ID (e.g. 123 456 789):")
-        rendezvous = simpledialog.askstring("RDP Link", "Relay address:")
+        peer_id = simpledialog.askstring("Remote Setu", "Remote Setu ID (e.g. 123 456 789):")
+        rendezvous = simpledialog.askstring("Remote Setu", "Relay address:")
         password = code_entry.ask(self.root, message="Access password (Cancel to skip):")
         if not peer_id or not rendezvous:
             return
@@ -517,19 +518,19 @@ class UbuntuRDPApp:
 
         def done(info, error):
             if error is not None:
-                messagebox.showerror("RDP Link", str(error))
+                messagebox.showerror("Remote Setu", str(error))
                 return
             addr = info.get("addr") or info.get("lanIp") or ""
             if addr and not addr.startswith("http"):
                 addr = "http://" + addr
             if not addr:
-                messagebox.showerror("RDP Link", "No address for peer id")
+                messagebox.showerror("Remote Setu", "No address for peer id")
                 return
             self._open_office_viewer(addr, password)
 
         # The relay may be slow or unreachable: never wait for it on the Tk
         # thread.
-        self.set_status("Looking up the RDP Link ID…")
+        self.set_status("Looking up the Remote Setu ID…")
         run_async(self.root, resolve, done)
 
     def _open_office_viewer(self, addr, password=None):
@@ -537,14 +538,14 @@ class UbuntuRDPApp:
         def done(result, error):
             used_browser, argv = result if error is None else (False, None)
             if argv is None and not used_browser:
-                messagebox.showerror("RDP Link", "Could not open viewer")
+                messagebox.showerror("Remote Setu", "Could not open viewer")
             elif used_browser:
                 self.set_status("Opened the viewer in the browser — enter the "
                                 "access password there")
         run_async(self.root, lambda: open_viewer(addr, password), done)
 
     def connect_office_host(self):
-        url = simpledialog.askstring("RDP Link", "Address (ip:port):")
+        url = simpledialog.askstring("Remote Setu", "Address (ip:port):")
         if not url:
             return
         password = code_entry.ask(self.root, message="Access password (Cancel to skip):")
@@ -573,7 +574,7 @@ class UbuntuRDPApp:
             return None
 
     def browse_office_hosts(self):
-        url = simpledialog.askstring("RDP Link", "Relay address:")
+        url = simpledialog.askstring("Remote Setu", "Relay address:")
         if not url:
             return
         self.set_status("Asking the relay for its devices…")
@@ -583,15 +584,15 @@ class UbuntuRDPApp:
     def _show_office_hosts(self, peers):
         if peers is None:
             messagebox.showerror(
-                "RDP Link",
+                "Remote Setu",
                 "Could not list the devices. The relay only answers signed "
-                "requests; make sure the RDP Link agent is installed.")
+                "requests; make sure the Remote Setu agent is installed.")
             return
         if not peers:
-            messagebox.showinfo("RDP Link", "No hosts found.")
+            messagebox.showinfo("Remote Setu", "No hosts found.")
             return
         win = tk.Toplevel(self.root)
-        win.title("RDP Link hosts")
+        win.title("Remote Setu hosts")
         lb = tk.Listbox(win, width=60)
         lb.pack(fill="both", expand=True)
         rows = []
@@ -614,7 +615,7 @@ class UbuntuRDPApp:
             parts = line.split()
             addr = parts[-1] if parts else ""
             if not addr or addr == "None":
-                messagebox.showerror("RDP Link", "No address for host")
+                messagebox.showerror("Remote Setu", "No address for host")
                 return
             if not addr.startswith("http"):
                 addr = "http://" + addr
@@ -623,37 +624,37 @@ class UbuntuRDPApp:
         ttk.Button(win, text="Connect", command=connect).pack()
 
     def open_web_guest(self):
-        url = simpledialog.askstring("RDP Link", "Relay address:")
+        url = simpledialog.askstring("Remote Setu", "Relay address:")
         if not url:
             return
         import webbrowser
         webbrowser.open(url.rstrip("/") + "/client")
 
     def wake_on_lan(self):
-        mac = simpledialog.askstring("RDP Link", "MAC (aa:bb:cc:dd:ee:ff):")
+        mac = simpledialog.askstring("Remote Setu", "MAC (aa:bb:cc:dd:ee:ff):")
         if not mac:
             return
         binp = self._find_office_binary()
         if not binp:
-            messagebox.showerror("RDP Link", "office-rdp binary not found")
+            messagebox.showerror("Remote Setu", "office-rdp binary not found")
             return
         try:
             proc = subprocess.Popen([binp, "--wake", mac])
             run_async(self.root, proc.wait)          # reap it
             self._status_var.set(f"Wake packet sent to {mac}")
         except Exception as e:
-            messagebox.showerror("RDP Link", str(e))
+            messagebox.showerror("Remote Setu", str(e))
 
     def generate_pairing_code(self):
         binp = self._find_office_binary()
         if not binp:
-            messagebox.showerror("RDP Link", "office-rdp binary not found")
+            messagebox.showerror("Remote Setu", "office-rdp binary not found")
             return
         def done(out, error):
             if error is not None:
-                messagebox.showerror("RDP Link", str(error))
+                messagebox.showerror("Remote Setu", str(error))
             else:
-                messagebox.showinfo("RDP Link", out)
+                messagebox.showinfo("Remote Setu", out)
         run_async(self.root, lambda: subprocess.check_output(
             [binp, "--pair-code"], text=True, timeout=5).strip(), done)
 

@@ -22,14 +22,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/MahajanTarun/RDP-Link/core/host"
-	"github.com/MahajanTarun/RDP-Link/core/identity"
-	"github.com/MahajanTarun/RDP-Link/core/input"
-	"github.com/MahajanTarun/RDP-Link/core/mdns"
-	"github.com/MahajanTarun/RDP-Link/core/pairing"
-	"github.com/MahajanTarun/RDP-Link/core/peerauth"
-	"github.com/MahajanTarun/RDP-Link/core/peers"
-	"github.com/MahajanTarun/RDP-Link/core/relay"
+	"github.com/MahajanTarun/Remote-Setu/core/host"
+	"github.com/MahajanTarun/Remote-Setu/core/identity"
+	"github.com/MahajanTarun/Remote-Setu/core/input"
+	"github.com/MahajanTarun/Remote-Setu/core/mdns"
+	"github.com/MahajanTarun/Remote-Setu/core/pairing"
+	"github.com/MahajanTarun/Remote-Setu/core/peerauth"
+	"github.com/MahajanTarun/Remote-Setu/core/peers"
+	"github.com/MahajanTarun/Remote-Setu/core/relay"
 	"github.com/kbinani/screenshot"
 	"github.com/pion/mediadevices"
 )
@@ -92,7 +92,10 @@ func main() {
 	enableUSBIP := flag.Bool("usbip", false, "enable USB/IP export controls (Linux)")
 	allowAudio := flag.Bool("allow-audio", false, "let guests listen to this machine (system audio or microphone)")
 	allowCamera := flag.Bool("allow-camera", false, "let guests watch this machine's camera")
-	tlsAuto := flag.Bool("tls", false, "serve HTTPS with a self-signed certificate (created on first use)")
+	_ = flag.Bool("tls", true, "encrypted connections; on by default, kept for older scripts")
+	noTLS := flag.Bool("no-tls", false, "also accept unencrypted connections from other machines (trusted networks only)")
+	find := flag.String("find", "", "find a device by its Remote Setu ID on this network (or all), as JSON")
+	twoFactor := flag.String("two-factor", "", "sign-in codes from an authenticator app: on, off or status")
 	tlsCert := flag.String("tls-cert", "", "TLS certificate file for the host agent (enables HTTPS)")
 	tlsKey := flag.String("tls-key", "", "TLS private key file for the host agent")
 	testPattern := flag.Bool("test-pattern", false, "stream a synthetic test pattern instead of the screen")
@@ -115,7 +118,7 @@ func main() {
 	}
 
 	if *version {
-		fmt.Println("office-rdp 0.2.2")
+		fmt.Println("office-rdp 0.3.0")
 		return
 	}
 
@@ -127,6 +130,19 @@ func main() {
 	if *idFlag {
 		fmt.Println(id.Formatted())
 		return
+	}
+
+	if *find != "" {
+		peer := *find
+		if peer == "all" {
+			peer = ""
+		}
+		_ = json.NewEncoder(os.Stdout).Encode(mdns.Find(peer, 3*time.Second))
+		return
+	}
+
+	if *twoFactor != "" {
+		os.Exit(runTwoFactor(*twoFactor, id.Alias, os.Stdin, os.Stdout))
 	}
 
 	if *listPeers != "" {
@@ -196,7 +212,7 @@ func main() {
 			fmt.Fprintln(os.Stderr, "screen: Screen Recording is not allowed; guests will see a blank desktop")
 		}
 		if !*testPattern && host.WaylandSession() {
-			fmt.Fprintln(os.Stderr, "screen: this is a Wayland session; RDP Link captures and controls X11 only. "+
+			fmt.Fprintln(os.Stderr, "screen: this is a Wayland session; Remote Setu captures and controls X11 only. "+
 				"Guests will see a test pattern. Log in with \"Ubuntu on Xorg\" to share this desktop.")
 		}
 		ag.SetReadOnly(*readOnly)
@@ -211,7 +227,15 @@ func main() {
 			fmt.Fprintln(os.Stderr, "--tls-cert and --tls-key must be given together")
 			os.Exit(1)
 		}
-		if *tlsCert == "" && *tlsAuto {
+		if *noTLS && *tlsCert != "" {
+			fmt.Fprintln(os.Stderr, "--no-tls and --tls-cert contradict each other")
+			os.Exit(1)
+		}
+		ag.TwoFactorFile = twoFactorPath()
+		if host.TwoFactorOn(ag.TwoFactorFile) {
+			fmt.Println("Two-factor login is on")
+		}
+		if *tlsCert == "" && !*noTLS {
 			hn, _ := os.Hostname()
 			cert, key, err := host.SelfSignedCert(filepath.Dir(hostPasswordPath()),
 				[]string{ag.LANIP, ag.WANIP, hn})
@@ -255,7 +279,9 @@ func main() {
 			// The control panel asks for the password and exchanges it for a
 			// session cookie. Never place the credential in a browser URL or
 			// the `open`/`xdg-open` process arguments.
-			url := fmt.Sprintf("%s://127.0.0.1:%d/ui", scheme, *port)
+			// Plain HTTP is fine here: it never leaves this machine, and the
+			// browser would warn about the self-signed certificate.
+			url := fmt.Sprintf("http://127.0.0.1:%d/ui", *port)
 			// Wait for Serve to bind before handing the URL to the browser.
 			go func() {
 				time.Sleep(700 * time.Millisecond)
@@ -266,11 +292,10 @@ func main() {
 			}()
 		}
 		hn, _ := os.Hostname()
-		if adv, err := mdns.Advertise(id.Alias, hn+".", *port, []string{"peerId=" + id.Formatted()}); err == nil {
-			defer adv.Server.Shutdown()
-			fmt.Println("mDNS: advertised _office-rdp._tcp")
+		if n := mdns.Advertise(id.Alias, hn+".", *port, []string{"peerId=" + id.Formatted()}, ag.Done()); n > 0 {
+			fmt.Printf("mDNS: advertised on %d network connection(s)\n", n)
 		} else {
-			fmt.Println("mDNS: failed to advertise:", err)
+			fmt.Println("mDNS: no network connection to advertise on yet")
 		}
 		if *rendezvous != "" {
 			rendezvousClient := relayHTTPClient(*relayInsecure, *relayCA)
@@ -303,7 +328,6 @@ func main() {
 				PeerID:     ag.PeerID,
 				PrivateKey: id.PrivateKey,
 				LocalPort:  *port,
-				LocalTLS:   scheme == "https",
 				Insecure:   *relayInsecure,
 				CAFile:     *relayCA,
 				Secret:     ag.RelaySecret(),
@@ -531,7 +555,7 @@ func main() {
 			for _, pattern := range []string{"com.*.officerdp.plist", "com.*.rdplink.host.plist"} {
 				old, _ := filepath.Glob(filepath.Join(dir, pattern))
 				for _, stale := range old {
-					_ = exec.Command("launchctl", "unload", stale).Run() // #nosec G204 -- our own agent file
+					_ = exec.Command("launchctl", "unload", stale).Run() // #nosec G204 G702 -- our own agent file
 					if err := os.Remove(stale); err == nil {             // #nosec G703 -- fixed per-user dir
 						fmt.Println("Removed the previous LaunchAgent:", stale)
 					}
@@ -548,7 +572,7 @@ func main() {
 			}
 			path := filepath.Join(dir, "office-rdp.service")
 			content := fmt.Sprintf(`[Unit]
-Description=RDP Link host agent
+Description=Remote Setu host agent
 [Service]
 ExecStart=%s --host --port %d --password-file %s
 Restart=always

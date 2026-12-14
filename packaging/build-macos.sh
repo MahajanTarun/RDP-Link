@@ -25,8 +25,8 @@ fi
 echo "==> Build Python app bundle"
 (cd "$APP_DIR" && RDPLINK_NO_INSTALL=1 bash build-app.sh --no-open)
 
-APP_SRC="$APP_DIR/dist/RDP Link.app"
-APP_DST="$DIST/RDP Link.app"
+APP_SRC="$APP_DIR/dist/Remote Setu.app"
+APP_DST="$DIST/Remote Setu.app"
 # A running copy keeps the old bundle busy and codesign then fails with
 # "Write permissions error", so stop any instance before replacing the app.
 pkill -f "$APP_DST/Contents/MacOS" >/dev/null 2>&1 || true
@@ -62,7 +62,7 @@ echo "==> Create CLI wrappers (rdp-link, rendezvous)"
 cat > "$APP_DST/Contents/MacOS/rdp-link" <<'SH'
 #!/bin/sh
 DIR="$(cd "$(dirname "$0")" && pwd)"
-exec "$DIR/RDP Link" "$@"
+exec "$DIR/Remote Setu" "$@"
 SH
 chmod +x "$APP_DST/Contents/MacOS/rdp-link"
 
@@ -101,7 +101,7 @@ DMG="$DIST/RDPLink-macos.dmg"
 rm -f "$DMG"
 # Spotlight can hold the new app bundle for a moment ("Resource busy").
 for try in 1 2 3 4 5; do
-  hdiutil create -volname "RDP Link" -srcfolder "$APP_DST" -ov -format UDZO "$DMG" && break
+  hdiutil create -volname "Remote Setu" -srcfolder "$APP_DST" -ov -format UDZO "$DMG" && break
   [[ $try == 5 ]] && exit 1
   sleep 10
 done

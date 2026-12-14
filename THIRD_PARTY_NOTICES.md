@@ -1,21 +1,21 @@
 # Third-party notices and open-source compliance
 
-RDP Link is developed and distributed by **Tarun Mahajan**
+Remote Setu is developed and distributed by **Tarun Mahajan**
 (<https://github.com/MahajanTarun>) and released under the MIT License (see
 [`LICENSE`](LICENSE)).
 
 This file records every third-party component that is compiled into, bundled
-with, or invoked by RDP Link, the license it is used under, and the notices that
+with, or invoked by Remote Setu, the license it is used under, and the notices that
 must accompany a binary distribution.
 
 ## Compliance summary
 
-- **No GPL, LGPL or AGPL code is linked into RDP Link's binaries.** The only
+- **No GPL, LGPL or AGPL code is linked into Remote Setu's binaries.** The only
   GPL-licensed build tool is PyInstaller, whose *Bootloader Exception* expressly
   permits distributing applications built with it without applying the GPL to
   the application.
 - All linked components are **MIT, BSD-2-Clause, BSD-3-Clause or Apache-2.0** —
-  permissive licenses compatible with RDP Link's MIT distribution, provided the
+  permissive licenses compatible with Remote Setu's MIT distribution, provided the
   copyright notices and license texts in this file are retained.
 - **No third-party fonts, icon sets or UI frameworks are bundled.** The logo,
   app icons and UI are original assets owned by Tarun Mahajan The
@@ -28,13 +28,14 @@ must accompany a binary distribution.
 
 ## Components linked into the shipped binaries
 
-Versions match `go.mod` / the Android Gradle files at the 0.2.1 release.
+Versions match `go.mod` / the Android Gradle files at the 0.3.0 release.
 
 | Component | Version | License | Used for |
 | --- | --- | --- | --- |
 | `github.com/go-vgo/robotgo` | v1.3.7 | Apache-2.0 | Keyboard and mouse injection on desktop hosts |
 | `github.com/gorilla/websocket` | v1.5.3 | BSD-2-Clause | Relay tunnel and serial/mic WebSockets |
 | `github.com/hashicorp/mdns` | v1.0.7 | MIT | LAN discovery |
+| `rsc.io/qr` | v0.2.0 | BSD-3-Clause | QR code for two-factor setup |
 | `github.com/kbinani/screenshot` | 2025-06-24 | MIT | Screen capture on desktop hosts |
 | `github.com/pion/mediadevices` | v0.10.1 | MIT | WebRTC media pipeline |
 | `github.com/pion/webrtc/v4` + Pion modules | see Appendix A | MIT | WebRTC transport |
@@ -64,15 +65,15 @@ Versions match `go.mod` / the Android Gradle files at the 0.2.1 release.
 
 | Category | Examples | Why it is not a licensing issue |
 | --- | --- | --- |
-| Media tools | FFmpeg / ffplay | Installed by the user; RDP Link executes them as separate processes. The Linux package only *recommends* `ffmpeg`. |
-| Kernel modules | v4l2loopback, usbip-host | Loaded from the user's distribution; not included in RDP Link packages. |
+| Media tools | FFmpeg / ffplay | Installed by the user; Remote Setu executes them as separate processes. The Linux package only *recommends* `ffmpeg`. |
+| Kernel modules | v4l2loopback, usbip-host | Loaded from the user's distribution; not included in Remote Setu packages. |
 | Audio loopback | BlackHole / Loopback (macOS) | Third-party user installation. |
 | OCR | Tesseract | Only used if the user installs it and enables OCR. |
 | Build toolchains | Go, Gradle, Android SDK/NDK, Xcode, Wine, NSIS, Docker | Run only at build time; not present in shipped artifacts. |
 | Design assets | Fonts, icon packs, Ant Design | None shipped; all UI and icon assets are original. |
 | Unused Python packages | numpy, pytest, pyflakes | Explicitly excluded from the frozen bundle (`--exclude-module numpy`); not present in shipped artifacts. |
 
-## Obligations you inherit when redistributing RDP Link
+## Obligations you inherit when redistributing Remote Setu
 
 1. Keep [`LICENSE`](LICENSE) and this file with every copy of the software.
 2. Do not remove copyright notices from the bundled third-party components.
@@ -80,7 +81,7 @@ Versions match `go.mod` / the Android Gradle files at the 0.2.1 release.
    its NOTICE/attribution requirements.
 4. If you bundle FFmpeg with your own build, comply with that FFmpeg build's
    license (LGPL requires dynamic linking/notice; GPL requires source).
-5. The MIT license grants no trademark rights. Do not use the RDP Link name,
+5. The MIT license grants no trademark rights. Do not use the Remote Setu name,
    logo or the Tarun Mahajan name to endorse a derived product without
    permission.
 
@@ -95,7 +96,7 @@ will correct the notice in the next release.
 # Appendix A — Full license texts for linked Go modules
 
 The following sections reproduce the license file shipped with each Go module
-that can be linked into an RDP Link binary (desktop, Linux and Android builds).
+that can be linked into a Remote Setu binary (desktop, Linux and Android builds).
 
 ### github.com/ebitengine/purego `v0.11.2`
 
@@ -2144,6 +2145,40 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ````
 
+### rsc.io/qr `v0.2.0`
+
+Source: `LICENSE`
+
+````text
+Copyright (c) 2009 The Go Authors. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+   * Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+   * Redistributions in binary form must reproduce the above
+copyright notice, this list of conditions and the following disclaimer
+in the documentation and/or other materials provided with the
+distribution.
+   * Neither the name of Google Inc. nor the names of its
+contributors may be used to endorse or promote products derived from
+this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+````
+
 ### golang.org/x/net `v0.64.0`
 
 Source: `LICENSE`
@@ -2815,7 +2850,7 @@ terms specified in this license.
 
 PyInstaller is a build tool. Its bootloader exception explicitly permits
 bundling the bootloader into an application and distributing that application
-without the GPL applying to the application itself. RDP Link does not modify
+without the GPL applying to the application itself. Remote Setu does not modify
 PyInstaller.
 
 Source: `COPYING.txt`
@@ -5229,8 +5264,8 @@ library (`lib/libopenh264-*.a`) for the optional WebRTC video track. The
 HTTP/JPEG screen-sharing path does not depend on it.
 
 OpenH264 is **BSD-2-Clause**. Cisco's published binaries carry a patent-license
-arrangement for the Cisco binary module; RDP Link links the library statically
-and does not redistribute a Cisco binary module. If you redistribute RDP Link
+arrangement for the Cisco binary module; Remote Setu links the library statically
+and does not redistribute a Cisco binary module. If you redistribute Remote Setu
 binaries commercially, review Cisco's OpenH264 patent policy and your own H.264
 patent obligations.
 
@@ -5265,7 +5300,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ## Appendix E — Build-only tools (not distributed)
 
 These tools run during development, CI or packaging and are **not** part of the
-shipped application. Their licenses do not extend to RDP Link:
+shipped application. Their licenses do not extend to Remote Setu:
 
 | Tool | License | Role |
 | --- | --- | --- |
@@ -5309,9 +5344,9 @@ freely, subject to the following restrictions:
 
 ## Appendix F — Optional runtime tools (not redistributed)
 
-RDP Link invokes these as separate processes when the user enables a feature.
+Remote Setu invokes these as separate processes when the user enables a feature.
 They are installed by the user (or recommended by the Linux package) and are
-not included in RDP Link's artifacts:
+not included in Remote Setu's artifacts:
 
 | Tool | Typical license | Used for |
 | --- | --- | --- |
@@ -5321,7 +5356,7 @@ not included in RDP Link's artifacts:
 | BlackHole / Loopback | Third-party (user-installed) | macOS system-audio loopback |
 | Tesseract | Apache-2.0 | Only if OCR is enabled |
 
-Because these are separate programs, RDP Link is not a derivative work of them.
+Because these are separate programs, Remote Setu is not a derivative work of them.
 If you redistribute a bundle that includes FFmpeg, you must comply with that
 FFmpeg build's license (LGPL requires dynamic linking and notice; GPL requires
 source availability).

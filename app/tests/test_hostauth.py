@@ -2,6 +2,9 @@
 
 import json
 import os
+import shutil
+import ssl
+import subprocess
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
@@ -164,3 +167,107 @@ def test_system_context_verifies_and_has_ca_certificates():
     assert context.verify_mode == ssl.CERT_REQUIRED and context.check_hostname
     if any(os.path.isfile(p) for p in hostauth._SYSTEM_CA_FILES):
         assert context.cert_store_stats()["x509_ca"] > 0
+
+
+# -- the host proves who it is ------------------------------------------------
+
+class _Answer:
+    def __init__(self, data):
+        self.data = json.dumps(data).encode()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_exc):
+        return False
+
+    def read(self, *_size):
+        return self.data
+
+
+def _login_against(monkeypatch, link, proof_for):
+    """Log in to a fake host whose proof names `proof_for`."""
+    def urlopen(request, timeout=None):
+        if isinstance(request, str):
+            return _Answer({"nonce": "n"})
+        answer = {"token": "t", "expiresIn": 600}
+        if proof_for is not None:
+            answer["hostProof"] = hostauth.proof("pw", f"rdplink-host|n|{proof_for}")
+        return _Answer(answer)
+    monkeypatch.setattr(hostauth.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(hostauth, "host_link", lambda _base: link)
+    auth = hostauth.HostAuth("https://10.0.0.5:8088", "pw")
+    return auth, auth.headers()
+
+
+def test_host_that_names_its_certificate_is_trusted(monkeypatch):
+    auth, headers = _login_against(monkeypatch, "aa11", "aa11")
+    assert headers[hostauth.SESSION_HEADER] == "t" and auth.problem == ""
+
+
+def test_machine_in_between_is_refused(monkeypatch):
+    # It shows its own certificate and passes on the real host's proof.
+    for seen, named in (("bb22", "aa11"), ("bb22", None), ("plain", "aa11")):
+        auth, headers = _login_against(monkeypatch, seen, named)
+        assert headers == {} and auth.problem == "impostor"
+
+
+def test_older_host_without_a_proof_still_works_unencrypted(monkeypatch):
+    auth, headers = _login_against(monkeypatch, "plain", None)
+    assert headers[hostauth.SESSION_HEADER] == "t" and auth.problem == ""
+
+
+def test_relay_and_this_machine_are_not_compared():
+    assert hostauth.host_link("http://127.0.0.1:8088") == ""
+    assert hostauth.host_link("https://relay.example.com/t/123456789") == ""
+    assert hostauth.host_link("http://10.0.0.5:8088") == "plain"
+
+
+def test_sign_in_code_is_used_once(monkeypatch):
+    import email.message
+    import urllib.error
+    sent = []
+
+    def urlopen(request, timeout=None):
+        if isinstance(request, str):
+            return _Answer({"nonce": "n"})
+        sent.append(json.loads(request.data))
+        if sent[-1].get("code") == "123456":
+            return _Answer({"token": "t", "expiresIn": 600})
+        headers = email.message.Message()
+        headers["X-Rdp-Need"] = "code"
+        raise urllib.error.HTTPError(request.full_url, 401, "no", headers, None)
+    monkeypatch.setattr(hostauth.urllib.request, "urlopen", urlopen)
+    auth = hostauth.HostAuth("http://10.0.0.5:8088", "pw")
+    assert auth.headers() == {} and auth.problem == "code" and not auth.code_refused
+    auth.give_code("123456")
+    assert auth.headers()[hostauth.SESSION_HEADER] == "t"
+    auth.invalidate()
+    auth.headers()
+    assert "code" not in sent[-1]
+
+
+def test_address_typed_with_https_is_checked_at_the_login(tmp_path, monkeypatch):
+    """A device shows its address with https; its own certificate must do."""
+    openssl = shutil.which("openssl")
+    if not openssl:
+        pytest.skip("needs openssl")
+    key, cert = str(tmp_path / "key"), str(tmp_path / "cert")
+    subprocess.run([openssl, "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+                    "-keyout", key, "-out", cert, "-days", "1",
+                    "-subj", "/CN=device"], check=True, capture_output=True)
+    server = HTTPServer(("127.0.0.1", 0), _Host)
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(cert, key)
+    server.socket = context.wrap_socket(server.socket, server_side=True)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    monkeypatch.setattr(hostauth, "_contexts", {})
+    monkeypatch.setattr(hostauth, "_links", {})
+    base = f"https://127.0.0.1:{server.server_port}"
+    try:
+        assert hostauth.secure_base(base) == base
+        # Trusted only as far as the login, which has to name this certificate.
+        assert len(hostauth.host_link(base)) == 64
+        assert hostauth.host_link(base + "/t/123456789/") == ""
+    finally:
+        server.shutdown()

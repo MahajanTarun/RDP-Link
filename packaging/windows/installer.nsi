@@ -1,4 +1,4 @@
-; RDP Link Windows installer (NSIS)
+; Remote Setu Windows installer (NSIS)
 ;
 ; Ships the Go agent plus the desktop launcher (rdp-link.exe) when it has been
 ; built. The launcher is the primary GUI (host + guest); the browser control
@@ -8,25 +8,25 @@
 ; packaging/build-windows.ps1 (Windows); build-installer.sh adds it to the
 ; payload through the generated optional-launcher.nsh include.
 
-!define APPNAME   "RDP Link"
+!define APPNAME   "Remote Setu"
 !define COMPANY   "Tarun Mahajan"
-!define VERSION   "0.2.2"
+!define VERSION   "0.3.0"
 !define REGKEY    "Software\Microsoft\Windows\CurrentVersion\Uninstall\OfficeRDP"
 !define UNINSTALLER "$INSTDIR\uninstall.exe"
 !define DIST      "../../dist/windows"
 
 Name "${APPNAME}"
 OutFile "${DIST}/RDPLink-setup.exe"
-InstallDir "$PROGRAMFILES64\RDP Link"
+InstallDir "$PROGRAMFILES64\Remote Setu"
 InstallDirRegKey HKLM "Software\OfficeRDP" "InstallDir"
 RequestExecutionLevel admin
 Unicode true
 SetCompressor /SOLID lzma
 
-VIProductVersion "0.2.2.0"
+VIProductVersion "0.3.0.0"
 VIAddVersionKey "ProductName"     "${APPNAME}"
 VIAddVersionKey "CompanyName"     "${COMPANY}"
-VIAddVersionKey "FileDescription" "RDP Link installer"
+VIAddVersionKey "FileDescription" "Remote Setu installer"
 VIAddVersionKey "FileVersion"     "${VERSION}"
 VIAddVersionKey "ProductVersion"  "${VERSION}"
 VIAddVersionKey "LegalCopyright"  "© ${COMPANY}"
@@ -47,7 +47,7 @@ ${UnStrRep}
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
 
-Section "RDP Link" SecMain
+Section "Remote Setu" SecMain
   SectionIn RO
   SetOutPath "$INSTDIR"
   SetOverwrite on
@@ -66,19 +66,22 @@ Section "RDP Link" SecMain
 
   WriteUninstaller "${UNINSTALLER}"
 
+  ; Left behind by versions from before the app was renamed.
+  Call RemoveOldName
+
   ; Start menu. The desktop launcher is the primary UI when it is bundled;
   ; the browser control panel remains as a fallback.
   CreateDirectory "$SMPROGRAMS\${APPNAME}"
   IfFileExists "$INSTDIR\rdp-link.exe" 0 launcher_missing
-    CreateShortCut "$SMPROGRAMS\${APPNAME}\RDP Link.lnk" \
+    CreateShortCut "$SMPROGRAMS\${APPNAME}\Remote Setu.lnk" \
       "$INSTDIR\rdp-link.exe" "" "$INSTDIR\rdp-link.exe" 0
-    CreateShortCut "$DESKTOP\RDP Link.lnk" \
+    CreateShortCut "$DESKTOP\Remote Setu.lnk" \
       "$INSTDIR\rdp-link.exe" "" "$INSTDIR\rdp-link.exe" 0
     Goto launcher_done
   launcher_missing:
-    CreateShortCut "$SMPROGRAMS\${APPNAME}\RDP Link.lnk" \
+    CreateShortCut "$SMPROGRAMS\${APPNAME}\Remote Setu.lnk" \
       "$INSTDIR\office-rdp.exe" "--ui" "$INSTDIR\office-rdp.exe" 0
-    CreateShortCut "$DESKTOP\RDP Link.lnk" \
+    CreateShortCut "$DESKTOP\Remote Setu.lnk" \
       "$INSTDIR\office-rdp.exe" "--ui" "$INSTDIR\office-rdp.exe" 0
   launcher_done:
   CreateShortCut "$SMPROGRAMS\${APPNAME}\Share this screen.lnk" \
@@ -104,12 +107,12 @@ Section "RDP Link" SecMain
   WriteRegDWORD HKLM "${REGKEY}" "NoRepair" 1
 
   ; Windows Firewall: allow the agent on private networks.
-  nsExec::ExecToLog 'netsh advfirewall firewall add rule name="RDP Link" dir=in action=allow program="$INSTDIR\office-rdp.exe" enable=yes profile=private'
+  nsExec::ExecToLog 'netsh advfirewall firewall add rule name="Remote Setu" dir=in action=allow program="$INSTDIR\office-rdp.exe" enable=yes profile=private'
 
   ; Make rdp-link / office-rdp available in cmd.exe and PowerShell.
   ReadRegStr $0 HKLM "SYSTEM\CurrentControlSet\Control\Session Manager\Environment" "Path"
-  ; Compare whole entries (";dir;"), not substrings: "C:\RDP Link" must not
-  ; count as present because "C:\RDP Link Tools" is on PATH.
+  ; Compare whole entries (";dir;"), not substrings: "C:\Remote Setu" must not
+  ; count as present because "C:\Remote Setu Tools" is on PATH.
   ${StrStr} $1 ";$0;" ";$INSTDIR;"
   StrCmp $1 "" 0 path_done
     ; An empty value here means the read failed - a PATH longer than the
@@ -121,7 +124,24 @@ Section "RDP Link" SecMain
   SendMessage ${HWND_BROADCAST} ${WM_SETTINGCHANGE} 0 "STR:Environment" /TIMEOUT=5000
 SectionEnd
 
+!macro RemoveOldName un
+Function ${un}RemoveOldName
+  Delete "$SMPROGRAMS\RDP Link\RDP Link.lnk"
+  Delete "$SMPROGRAMS\RDP Link\RDP Link Launcher.lnk"
+  Delete "$SMPROGRAMS\RDP Link\Share this screen.lnk"
+  Delete "$SMPROGRAMS\RDP Link\Rendezvous server.lnk"
+  Delete "$SMPROGRAMS\RDP Link\Browser control panel.lnk"
+  Delete "$SMPROGRAMS\RDP Link\Uninstall.lnk"
+  RMDir "$SMPROGRAMS\RDP Link"
+  Delete "$DESKTOP\RDP Link.lnk"
+  nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="RDP Link"'
+FunctionEnd
+!macroend
+!insertmacro RemoveOldName ""
+!insertmacro RemoveOldName "un."
+
 Section "Uninstall"
+  Call un.RemoveOldName
   Delete "$INSTDIR\office-rdp.exe"
   Delete "$INSTDIR\office-rdp-rendezvous.exe"
   Delete "$INSTDIR\rdp-link.exe"
@@ -131,14 +151,13 @@ Section "Uninstall"
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"
 
-  Delete "$SMPROGRAMS\${APPNAME}\RDP Link.lnk"
+  Delete "$SMPROGRAMS\${APPNAME}\Remote Setu.lnk"
   Delete "$SMPROGRAMS\${APPNAME}\Share this screen.lnk"
   Delete "$SMPROGRAMS\${APPNAME}\Rendezvous server.lnk"
   Delete "$SMPROGRAMS\${APPNAME}\Browser control panel.lnk"
-  Delete "$SMPROGRAMS\${APPNAME}\RDP Link Launcher.lnk"
   Delete "$SMPROGRAMS\${APPNAME}\Uninstall.lnk"
   RMDir "$SMPROGRAMS\${APPNAME}"
-  Delete "$DESKTOP\RDP Link.lnk"
+  Delete "$DESKTOP\Remote Setu.lnk"
 
   DeleteRegKey HKLM "${REGKEY}"
   DeleteRegKey HKLM "Software\OfficeRDP"
@@ -158,5 +177,5 @@ Section "Uninstall"
   unpath_done:
   SendMessage ${HWND_BROADCAST} ${WM_SETTINGCHANGE} 0 "STR:Environment" /TIMEOUT=5000
 
-  nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="RDP Link"'
+  nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="Remote Setu"'
 SectionEnd

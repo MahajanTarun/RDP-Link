@@ -4,7 +4,7 @@ from rdp_manager import hostproc as hp
 
 
 def line(pid, ppid, uid, password_file):
-    return (f"{pid} {ppid} {uid} /Volumes/A B/RDP Link.app/tools/office-rdp-arm64 "
+    return (f"{pid} {ppid} {uid} /Volumes/A B/Remote Setu.app/tools/office-rdp-arm64 "
             f"--host --port 18124 --display 0 --password-file {password_file}")
 
 

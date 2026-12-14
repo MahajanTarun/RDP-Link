@@ -3,13 +3,9 @@
 package host
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
-	"hash/fnv"
-	"hash/maphash"
 	"image"
-	"image/jpeg"
 	"time"
 
 	"github.com/kbinani/screenshot"
@@ -209,9 +205,6 @@ func (a *Agent) httpFrameLoop() {
 	ticker := time.NewTicker(33 * time.Millisecond)
 	defer ticker.Stop()
 	var lastErr string
-	var lastPixels uint64
-	var lastShape image.Point
-	seed := maphash.MakeSeed()
 	for tick := 0; ; tick++ {
 		select {
 		case <-a.done:
@@ -219,8 +212,11 @@ func (a *Agent) httpFrameLoop() {
 		case <-ticker.C:
 		}
 		// Nobody is watching: keep a recent picture without using much CPU.
-		if tick%10 != 0 && !a.beingWatched() {
-			continue
+		if !a.beingWatched() {
+			if tick%10 != 0 {
+				continue
+			}
+			a.forgetSent()
 		}
 		var frame *image.RGBA
 		var err error
@@ -247,26 +243,6 @@ func (a *Agent) httpFrameLoop() {
 		} else {
 			lastErr = ""
 		}
-		// Compressing is the slow part, so skip it when nothing changed.
-		captured := time.Now()
-		pixels, shape := maphash.Bytes(seed, frame.Pix), frame.Bounds().Size()
-		if pixels == lastPixels && shape == lastShape {
-			continue
-		}
-		var buf bytes.Buffer
-		if err := jpeg.Encode(&buf, frame, &jpeg.Options{Quality: 72}); err != nil {
-			continue
-		}
-		lastPixels, lastShape = pixels, shape
-		h := fnv.New64a()
-		h.Write(buf.Bytes())
-		a.mu.Lock()
-		a.frameJPG = buf.Bytes()
-		a.raw = frame
-		a.frameSeq++
-		a.frameHash = h.Sum64()
-		a.frameAt = captured
-		a.announceFrameLocked()
-		a.mu.Unlock()
+		a.setFrame(frame, time.Now())
 	}
 }

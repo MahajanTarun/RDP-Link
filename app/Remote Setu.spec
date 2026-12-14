@@ -27,7 +27,7 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name='RDP Link',
+    name='Remote Setu',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -47,16 +47,16 @@ coll = COLLECT(
     strip=False,
     upx=True,
     upx_exclude=[],
-    name='RDP Link',
+    name='Remote Setu',
 )
 app = BUNDLE(
     coll,
-    name='RDP Link.app',
+    name='Remote Setu.app',
     icon='assets/icon.icns',
     bundle_identifier='io.github.mahajantarun.rdplink',
     version=APP_VERSION,
     info_plist={
-        'CFBundleDisplayName': 'RDP Link',
+        'CFBundleDisplayName': 'Remote Setu',
         'CFBundleShortVersionString': APP_VERSION,
         'CFBundleVersion': APP_VERSION,
         'LSMinimumSystemVersion': '12.0',
@@ -65,13 +65,13 @@ app = BUNDLE(
         'NSHumanReadableCopyright': 'Copyright (c) Tarun Mahajan. MIT License.',
         # macOS refuses (or kills) access to these without a usage string.
         'NSCameraUsageDescription':
-            'RDP Link sends this camera to the remote computer when you turn on camera sharing.',
+            'Remote Setu sends this camera to the remote computer when you turn on camera sharing.',
         'NSMicrophoneUsageDescription':
-            'RDP Link sends this microphone to the remote computer when you turn on microphone sharing.',
+            'Remote Setu sends this microphone to the remote computer when you turn on microphone sharing.',
         'NSLocalNetworkUsageDescription':
-            'RDP Link finds and connects to computers on your local network.',
+            'Remote Setu finds and connects to computers on your local network.',
         'NSBonjourServices': ['_office-rdp._tcp'],
         'NSAppleEventsUsageDescription':
-            'RDP Link opens Terminal and System Settings to finish setup steps you start.',
+            'Remote Setu opens Terminal and System Settings to finish setup steps you start.',
     },
 )

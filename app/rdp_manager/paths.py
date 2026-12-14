@@ -8,6 +8,7 @@ import sys
 IS_MAC = sys.platform == "darwin"
 IS_LINUX = sys.platform.startswith("linux")
 
+# The app's earlier name, kept so that saved connections stay where they are.
 APP_DIR_NAME = "RDP Link"
 
 # Pre-rename ("Ubuntu RDP Manager") support dir — migrated once, on first run.

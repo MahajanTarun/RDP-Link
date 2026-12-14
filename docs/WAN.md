@@ -8,7 +8,7 @@
 > risk.** For production, privacy-sensitive, or high-availability use, run
 > your own relay (see §11).
 
-RDP Link has two ways to reach a host:
+Remote Setu has two ways to reach a host:
 
 | Path | When to use | How |
 | --- | --- | --- |
@@ -94,7 +94,7 @@ office-rdp ... --rendezvous https://relay.local --relay-ca /path/ca.pem
 
 ## 3. Connect a guest
 
-**Desktop launcher:** enter the 9-digit RDP Link ID, set the rendezvous URL in
+**Desktop launcher:** enter the 9-digit Remote Setu ID, set the rendezvous URL in
 the same panel (or leave the last one), and press Connect. The launcher:
 
 - resolves the ID with `/resolve`,
@@ -228,7 +228,7 @@ reliably connect to `host:8088` because:
 
 ### 7.4 Why the dynamic IP does not matter
 
-| Problem | How RDP Link solves it |
+| Problem | How Remote Setu solves it |
 |---|---|
 | Host's public IP changes | Host reconnects to the relay; peer ID stays the same |
 | Host behind CGNAT / no inbound ports | Outbound tunnel only; no port forwarding needed |
@@ -251,7 +251,7 @@ reliably connect to `host:8088` because:
 
 ### 7.6 Which relay is used "as of now"
 
-There is **no shared/public relay bundled with RDP Link**. You self-host the
+There is **no shared/public relay bundled with Remote Setu**. You self-host the
 relay server (`office-rdp-rendezvous`) on any machine with a stable address
 (VPS, home server, office machine, etc.).
 
@@ -396,13 +396,13 @@ devices are on the same virtual LAN:
 
 | Tool | Cost | Notes |
 |---|---|---|
-| **Tailscale** | Free for personal use (up to 100 devices) | Easiest; devices get stable IPs; RDP Link then uses LAN mode |
+| **Tailscale** | Free for personal use (up to 100 devices) | Easiest; devices get stable IPs; Remote Setu then uses LAN mode |
 | **Headscale** | Free (self-hosted Tailscale control server) | Full control; run on a tiny VPS or Raspberry Pi |
 | **WireGuard** | Free / open source | Manual key management; very low overhead |
 | **ZeroTier** | Free tier (up to 25 devices) | Similar to Tailscale |
 | **Cloudflare WARP / Tunnel** | Free | Can expose services without public IP |
 
-With any of these, RDP Link's **LAN mode** works directly — no relay needed.
+With any of these, Remote Setu's **LAN mode** works directly — no relay needed.
 
 ### 10.4 Free public tunnel services (testing / light use)
 
@@ -427,7 +427,7 @@ With any of these, RDP Link's **LAN mode** works directly — no relay needed.
 
 ### 10.6 Open-source license
 
-`office-rdp-rendezvous` is part of RDP Link and is released under the same
+`office-rdp-rendezvous` is part of Remote Setu and is released under the same
 open-source license as the project. You are free to self-host, modify, and
 redistribute it. See `LICENSE` and `THIRD_PARTY_NOTICES.md`.
 
@@ -542,7 +542,7 @@ Create `/etc/systemd/system/office-rdp-rendezvous.service`:
 
 ```ini
 [Unit]
-Description=RDP Link rendezvous/relay server
+Description=Remote Setu rendezvous/relay server
 After=network.target
 
 [Service]

@@ -45,7 +45,7 @@ func SelfSignedCert(dir string, hosts []string) (certFile, keyFile string, err e
 	}
 	template := x509.Certificate{
 		SerialNumber:          serial,
-		Subject:               pkix.Name{CommonName: "RDP Link host", Organization: []string{"RDP Link"}},
+		Subject:               pkix.Name{CommonName: "Remote Setu host", Organization: []string{"Remote Setu"}},
 		NotBefore:             time.Now().Add(-time.Hour),
 		NotAfter:              time.Now().AddDate(5, 0, 0),
 		KeyUsage:              x509.KeyUsageDigitalSignature,

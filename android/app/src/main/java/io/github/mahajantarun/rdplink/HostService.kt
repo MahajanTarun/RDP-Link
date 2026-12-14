@@ -46,8 +46,10 @@ class HostService : Service() {
         const val EXTRA_PORT = "port"
         const val DEFAULT_PORT = 8088
         const val PASSWORD_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
-        const val VERSION = "0.2.2"
+        const val VERSION = "0.3.0"
         const val SESSION_COOKIE = "rdplink_sid"
+        // Its name over HTTPS; a plain page may not replace a Secure cookie.
+        const val SECURE_COOKIE = "rdplink_ssid"
         // Ignored request bodies up to this size are skipped, larger ones end
         // the connection.
         const val MAX_SKIPPED_BODY = 64L * 1024
@@ -143,8 +145,17 @@ class HostService : Service() {
         hostHeartbeat.postDelayed(hostHeartbeatTick, HEARTBEAT_MS)
         startForegroundCompat(notification())
         val port = prefs.getInt("port", DEFAULT_PORT)
+        val link = try {
+            SecureLink.identity()
+        } catch (e: Exception) {
+            audit("encryption setup failed: ${e.message}")
+            prefs.edit().putString("host_error",
+                "This phone could not prepare an encryption key, so sharing was not started.").apply()
+            stopSelf()
+            return
+        }
         server = HostServer(this, latestFrame, latestJpeg, frameEtag,
-            frameWidth, frameHeight, peerId, port)
+            frameWidth, frameHeight, peerId, port, link)
         try {
             server?.start(NanoHTTPD.SOCKET_READ_TIMEOUT, false)
             prefs.edit().putBoolean("host_ready", true).apply()
@@ -455,7 +466,7 @@ class HostService : Service() {
         )
         return Notification.Builder(this, channelId)
             .setContentTitle("Sharing this screen")
-            .setContentText("RDP Link ID $peerId")
+            .setContentText("Remote Setu ID $peerId")
             .setSmallIcon(android.R.drawable.ic_menu_share)
             .setContentIntent(open)
             .addAction(Notification.Action.Builder(null, "Stop sharing", stop).build())
@@ -574,16 +585,42 @@ class HostService : Service() {
         private val frameWidth: AtomicInteger,
         private val frameHeight: AtomicInteger,
         private val peerId: String,
-        port: Int
+        port: Int,
+        private val link: SecureLink.Identity
     ) : NanoHTTPD(port) {
         init {
-            // Send small packets at once; waiting to fill them adds a delay.
-            setServerSocketFactory {
-                object : java.net.ServerSocket() {
-                    override fun accept(): java.net.Socket =
-                        super.accept().apply { tcpNoDelay = true }
-                }
+            setServerSocketFactory { SecureLink.Listener(link) }
+        }
+
+        private fun cookieName() =
+            if (SecureLink.isEncrypted()) SECURE_COOKIE else SESSION_COOKIE
+
+        private fun cookie(value: String, maxAge: Int) =
+            "${cookieName()}=$value; Path=/; HttpOnly; SameSite=Strict; Max-Age=$maxAge" +
+                if (SecureLink.isEncrypted()) "; Secure" else ""
+
+        /**
+         * Plain requests from another device: a page goes to its HTTPS
+         * address, and programs are told to switch with status 426.
+         */
+        private fun refusePlain(session: IHTTPSession): Response? {
+            if (SecureLink.isEncrypted() || session.remoteIpAddress == "127.0.0.1" ||
+                session.remoteIpAddress == "::1") return null
+            val host = session.headers["host"]
+            val page = session.method == NanoHTTPD.Method.GET &&
+                session.headers["accept"].orEmpty().contains("text/html")
+            if (page && host != null && Regex("^[A-Za-z0-9.:\\[\\]-]+$").matches(host)) {
+                return newFixedLengthResponse(
+                    Response.Status.TEMPORARY_REDIRECT, "text/plain", ""
+                ).apply { addHeader("Location", "https://$host/") }
             }
+            return newFixedLengthResponse(
+                object : Response.IStatus {
+                    override fun getDescription() = "426 Upgrade Required"
+                    override fun getRequestStatus() = 426
+                }, "text/plain",
+                "this host only accepts encrypted connections; use https://"
+            ).apply { addHeader("Upgrade", "TLS/1.2, HTTP/1.1") }
         }
 
         private val sessions = ConcurrentHashMap<String, Long>()
@@ -614,7 +651,7 @@ class HostService : Service() {
             session.headers["x-rdp-session"]?.let { return it }
             val cookie = session.headers["cookie"] ?: return null
             return cookie.split(";").map { it.trim() }
-                .firstOrNull { it.startsWith("$SESSION_COOKIE=") }
+                .firstOrNull { it.startsWith("${cookieName()}=") }
                 ?.substringAfter("=")
         }
 
@@ -752,16 +789,19 @@ class HostService : Service() {
             return response
         }
 
-        private fun proofMatches(nonce: String, proof: String, secret: String): Boolean {
-            val fresh = synchronized(nonces) { nonces.remove(nonce) } ?: return false
-            if (fresh < System.currentTimeMillis()) return false
-            fun answer(key: String): String {
-                val mac = javax.crypto.Mac.getInstance("HmacSHA256")
-                mac.init(javax.crypto.spec.SecretKeySpec(key.toByteArray(), "HmacSHA256"))
-                return mac.doFinal(nonce.toByteArray()).joinToString("") { "%02x".format(it) }
-            }
-            return constantEquals(answer(secret), proof) or
-                constantEquals(answer(canonical(secret)), proof)
+        private fun mac(key: String, text: String): String {
+            val mac = javax.crypto.Mac.getInstance("HmacSHA256")
+            mac.init(javax.crypto.spec.SecretKeySpec(key.toByteArray(), "HmacSHA256"))
+            return mac.doFinal(text.toByteArray()).joinToString("") { "%02x".format(it) }
+        }
+
+        /** The form of the password the guest proved it knows, or null. */
+        private fun proofKey(nonce: String, proof: String, secret: String): String? {
+            val fresh = synchronized(nonces) { nonces.remove(nonce) } ?: return null
+            if (fresh < System.currentTimeMillis()) return null
+            val typed = constantEquals(mac(secret, nonce), proof)
+            val tidy = constantEquals(mac(canonical(secret), nonce), proof)
+            return if (typed) secret else if (tidy) canonical(secret) else null
         }
 
         private fun unauthorized(): Response =
@@ -790,7 +830,7 @@ class HostService : Service() {
             sessionToken(session)?.let { sessions.remove(it) }
             val response = newFixedLengthResponse(Response.Status.NO_CONTENT, "text/plain", "")
             response.addHeader(
-                "Set-Cookie", "$SESSION_COOKIE=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0"
+                "Set-Cookie", cookie("", 0)
             )
             return response
         }
@@ -821,8 +861,10 @@ class HostService : Service() {
                 JSONObject()
             }
             val nonce = body.optString("nonce")
+            val key = if (nonce.isEmpty()) null
+                else proofKey(nonce, body.optString("proof"), expected)
             val accepted = if (nonce.isNotEmpty()) {
-                proofMatches(nonce, body.optString("proof"), expected)
+                key != null
             } else {
                 constantEquals(
                     canonical(expected),
@@ -847,11 +889,15 @@ class HostService : Service() {
             val response = newFixedLengthResponse(
                 Response.Status.OK, "application/json",
                 JSONObject().put("token", token)
-                    .put("expiresIn", SESSION_TTL_MS / 1000).toString()
+                    .put("expiresIn", SESSION_TTL_MS / 1000)
+                    // Names the certificate really in use, so a guest notices
+                    // a machine in between (see core/host/login.go).
+                    .putOpt("hostProof", key?.let {
+                        mac(it, "rdplink-host|$nonce|${link.fingerprint}")
+                    }).toString()
             )
             response.addHeader(
-                "Set-Cookie",
-                "$SESSION_COOKIE=$token; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200"
+                "Set-Cookie", cookie(token, 43200)
             )
             return response
         }
@@ -903,7 +949,7 @@ class HostService : Service() {
 
         override fun serve(session: IHTTPSession): Response {
             val tracked = BodyTracker(session)
-            val response = route(tracked)
+            val response = refusePlain(tracked) ?: route(tracked)
             if (!bodyIsGone(tracked)) response.closeConnection(true)
             // The same hardening headers as the desktop host.
             response.addHeader("X-Content-Type-Options", "nosniff")
@@ -1027,7 +1073,7 @@ class HostService : Service() {
                 override fun getDescription() = "507 Insufficient Storage"
                 override fun getRequestStatus() = 507
             },
-            "text/plain", "the shared inbox is full: clear it in RDP Link settings on the device"
+            "text/plain", "the shared inbox is full: clear it in Remote Setu settings on the device"
         )
 
         private fun bodyText(session: IHTTPSession): String {
@@ -1060,7 +1106,7 @@ class HostService : Service() {
                 Handler(Looper.getMainLooper()).post {
                     try {
                         val cm = service.getSystemService(ClipboardManager::class.java)
-                        cm.setPrimaryClip(ClipData.newPlainText("RDP Link", text))
+                        cm.setPrimaryClip(ClipData.newPlainText("Remote Setu", text))
                     } catch (e: RuntimeException) {
                         android.util.Log.w("OfficeRDP", "clipboard write failed: ${e.javaClass.simpleName}")
                     }
@@ -1068,7 +1114,7 @@ class HostService : Service() {
                 return newFixedLengthResponse(Response.Status.NO_CONTENT, "text/plain", "")
             }
             // Android 10+ only lets the focused app (or the keyboard) read the
-            // clipboard. A direct read works while RDP Link is on screen;
+            // clipboard. A direct read works while Remote Setu is on screen;
             // otherwise the accessibility service takes focus for a moment
             // to read it. Without that service there is no way to read it.
             var text = readClipboard()
@@ -1224,7 +1270,7 @@ class HostService : Service() {
                 // guest would believe the tap/keystroke worked.
                 return newFixedLengthResponse(
                     Response.Status.FORBIDDEN, "text/plain",
-                    "accessibility permission required: turn on RDP Link under Accessibility"
+                    "accessibility permission required: turn on Remote Setu under Accessibility"
                 )
             }
             val type = ev.optString("type")

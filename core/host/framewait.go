@@ -25,8 +25,12 @@ func (a *Agent) beingWatched() bool {
 // awaitFrame holds a request until the picture differs from the one the viewer
 // already has, so a change is sent at once instead of at the next poll.
 func (a *Agent) awaitFrame(r *http.Request) {
+	a.awaitFrameAfter(r, r.Header.Get("If-None-Match"))
+}
+
+// awaitFrameAfter is awaitFrame for a viewer that has the picture tagged have.
+func (a *Agent) awaitFrameAfter(r *http.Request, have string) {
 	a.lastWatched.Store(time.Now().UnixNano())
-	have := r.Header.Get("If-None-Match")
 	if have == "" || r.URL.Query().Get("wait") == "" {
 		return
 	}
@@ -34,7 +38,7 @@ func (a *Agent) awaitFrame(r *http.Request) {
 	defer timer.Stop()
 	for {
 		a.mu.Lock()
-		changed := len(a.frameJPG) == 0 || frameTag(a.frameHash) != have
+		changed := frameTag(a.frameHash) != have
 		if a.frameNew == nil {
 			a.frameNew = make(chan struct{})
 		}

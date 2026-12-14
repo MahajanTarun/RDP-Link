@@ -4,7 +4,7 @@
   <rect width="1440" height="56" fill="#FFFFFF"/>
   <line x1="0" y1="56" x2="1440" y2="56" stroke="#F0F0F0"/>
   <rect x="16" y="15" width="26" height="26" rx="6" fill="#1677FF"/>
-  <text x="50" y="34" font-size="16" font-weight="600" fill="#1F1F1F">RDP <tspan fill="#1677FF">Link</tspan></text>
+  <text x="50" y="34" font-size="16" font-weight="600" fill="#1F1F1F">Remote <tspan fill="#1677FF">Setu</tspan></text>
   <rect x="160" y="17" width="150" height="22" rx="4" fill="#F6FFED" stroke="#B7EB8F"/>
   <text x="235" y="32" font-size="12" fill="#389E0D" text-anchor="middle">1920×1080 · 30 fps</text>
   <text x="330" y="33" font-size="13" fill="#595959">Display</text>

@@ -24,7 +24,7 @@ class SetupDialog(tk.Toplevel):
 
     def __init__(self, parent):
         super().__init__(parent)
-        self.title("RDP Link — Setup & permissions")
+        self.title("Remote Setu — Setup & permissions")
         self.configure(bg=BG)
         self.geometry("720x620")
         self.minsize(640, 520)

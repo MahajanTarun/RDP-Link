@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>RDP Link — Viewer</title>
+<title>Remote Setu — Viewer</title>
 <style>
   /* Ant Design 5 light palette + Tailwind-style spacing utilities. */
   :root {
@@ -156,6 +156,8 @@
              justify-content: center; background: rgba(0, 0, 0, 0.45);
              backdrop-filter: blur(2px); }
   #overlay.hidden { display: none; }
+  body:not(.need-code) #otpBox, body.need-code .pwOnly { display: none; }
+  #otp { letter-spacing: 6px; }
   .card {
     width: min(92vw, 400px); background: var(--bg-container);
     border-radius: var(--radius-lg); padding: 24px;
@@ -301,7 +303,7 @@
 <body class="off">
 <div id="app">
   <header>
-    <div class="brand"><img class="mark" src="logo.png" alt="" /><span class="name">RDP <span>Link</span></span></div>
+    <div class="brand"><img class="mark" src="logo.png" alt="" /><span class="name">Remote <span>Setu</span></span></div>
     <div id="status">Not connected</div>
     <div class="spacer"></div>
     <button id="btnKeys" title="Type on the remote device">Keyboard</button>
@@ -327,7 +329,7 @@
   </div>
   <div id="notice" role="status" hidden></div>
   <div id="stage">
-    <div id="center" tabindex="-1" role="application" aria-label="Remote screen. Keys typed here go to the remote device. Press Control Alt Shift K to release the keyboard."><img id="frame" alt="Remote screen" draggable="false" hidden /></div>
+    <div id="center" tabindex="-1" role="application" aria-label="Remote screen. Keys typed here go to the remote device. Press Control Alt Shift K to release the keyboard."><canvas id="frame" hidden></canvas></div>
     <div id="cursor" hidden></div>
     <div id="lost" role="alert" hidden>
       <strong>Connection lost</strong>
@@ -338,14 +340,20 @@
     <div id="overlay">
       <div class="card">
         <h1>Connect to this device</h1>
-        <p>Enter the password shown on the device you are connecting to.</p>
-        <label for="pw">Access password</label>
-        <div class="code" id="code">
+        <div id="otpBox">
+          <p>The password is right. Now enter the six-digit code from your authenticator app.</p>
+          <label for="otp">Sign-in code</label>
+          <input id="otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" />
+          <button type="button" class="link" id="otpBack">Back to the password</button>
+        </div>
+        <p class="pwOnly">Enter the password shown on the device you are connecting to.</p>
+        <label class="pwOnly" for="pw">Access password</label>
+        <div class="code pwOnly" id="code">
           <div class="cells" id="cells" aria-hidden="true"></div>
           <input id="pw" type="text" inputmode="text" autocomplete="off" autocapitalize="characters"
                  autocorrect="off" spellcheck="false" aria-label="Access password, 12 characters" />
         </div>
-        <button type="button" class="link" id="pwOther">Use a different password</button>
+        <button type="button" class="link pwOnly" id="pwOther">Use a different password</button>
         <div class="err" id="err"></div>
         <div class="actions">
           <button class="primary" id="btnConnect">Connect</button>
@@ -513,8 +521,11 @@
   let everConnected = false;
   const SCALE_KEY = 'officerdp.scale:' + location.origin + location.pathname;
   let zoomMode = localStorage.getItem(SCALE_KEY) || 'fit';
-  let lastUrl = null;
+  const paint = frame.getContext('2d', { alpha: false });
   let etag = '';
+  // Hosts since 0.3 send only what changed; older ones, and the Android host,
+  // send whole pictures.
+  let deltaTag = '', deltaHost = true;
   let frameTimes = [], lastFrameAt = 0;
   let frameW = 0, frameH = 0;
 
@@ -592,11 +603,13 @@
     return /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{12}$/.test(bare)
       ? bare.slice(0, 4) + '-' + bare.slice(4, 8) + '-' + bare.slice(8) : pw;
   }
-  async function login(pw) {
+  // Returns true, false (wrong password), 'code' (a sign-in code is needed)
+  // or 'busy' (too many attempts).
+  async function login(pw, code = '') {
     pw = canonical(pw);
     try {
       const ch = await fetch('session/challenge', { cache: 'no-store', credentials: 'same-origin' });
-      if (ch.status === 429) return false;
+      if (ch.status === 429) return 'busy';
       let nonce = '';
       if (ch.ok) {
         try { nonce = (await ch.json()).nonce || ''; } catch (e) { nonce = ''; }
@@ -605,10 +618,12 @@
         const res = await fetch('session', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ nonce, proof: hmacSha256Hex(pw, nonce) }),
+          body: JSON.stringify({ nonce, proof: hmacSha256Hex(pw, nonce), code }),
           credentials: 'same-origin'
         });
-        return res.ok;
+        if (res.ok) return true;
+        if (res.headers.get('X-Rdp-Need') === 'code') return 'code';
+        return res.status === 429 ? 'busy' : false;
       }
       // No challenge was offered. The password itself is only sent where
       // nobody else can read it: over TLS or to this machine. On a plain
@@ -629,11 +644,28 @@
 
   // The password is exchanged for an HttpOnly session cookie, so it never
   // travels in a URL, in the browser history or in a Referer header.
-  async function startSession(pw) {
-    const ok = await login(pw);
-    if (ok) password = '';
+  async function startSession(pw, code) {
+    const ok = await login(pw, code);
+    if (ok === true) password = '';
     return ok;
   }
+
+  // The second step: six digits from an authenticator app.
+  let codePassword = '';
+  function askCode(pw, message) {
+    codePassword = pw;
+    document.body.classList.toggle('need-code', !!pw);
+    $('otp').value = '';
+    errEl.textContent = message || '';
+    if (pw) { overlay.classList.remove('hidden'); $('otp').focus(); }
+  }
+  $('otp').addEventListener('input', (ev) => {
+    const digits = ev.target.value.replace(/\D/g, '').slice(0, 6);
+    ev.target.value = digits;
+    if (digits.length === 6) connect();
+  });
+  $('otp').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') connect(); });
+  $('otpBack').addEventListener('click', () => { askCode(''); pwInput.focus(); });
 
   function setStatus(text, kind, detail) {
     document.body.classList.toggle('off', !connected);
@@ -654,9 +686,8 @@
   function clearFrame() {
     setStale(false);
     frame.hidden = true;
-    frame.removeAttribute('src');
-    if (lastUrl) { URL.revokeObjectURL(lastUrl); lastUrl = null; }
-    etag = ''; frameW = frameH = 0; frameTimes = [];
+    frame.width = frame.height = 0;   // also wipes the pixels
+    etag = ''; deltaTag = ''; frameW = frameH = 0; frameTimes = [];
     frame.style.width = frame.style.height = '';
     $('cursor').hidden = true;
   }
@@ -676,17 +707,73 @@
     overlay.classList.add('hidden');
   }
 
+  // Returns a function that draws the new picture, or null when there is none.
   async function fetchFrame() {
-    const headers = { ...authHeaders(), cache: 'no-store' };
-    if (etag) headers['If-None-Match'] = etag;
-    const res = await fetch('frame.jpg?wait=1', { headers, cache: 'no-store' });
+    const headers = { ...authHeaders() };
+    const delta = deltaHost;
+    if (!delta && etag) headers['If-None-Match'] = etag;
+    const res = await fetch(delta ? 'frame.delta?wait=1&since=' + deltaTag : 'frame.jpg?wait=1',
+      { headers, cache: 'no-store' });
     if (res.status === 401 || res.status === 403) {
       const e = new Error('unauthorized'); e.code = 401; throw e;
     }
-    if (res.status === 304) return null;
+    if (res.status === 304 || res.status === 204) return null;
+    const type = res.headers.get('Content-Type') || '';
+    if (delta && (res.status === 404 || (res.ok && !type.startsWith('application/octet-stream')))) {
+      deltaHost = false;              // an older host
+      return fetchFrame();
+    }
     if (!res.ok) throw new Error('frame ' + res.status);
+    if (delta) return unpackDelta(await res.arrayBuffer());
     etag = res.headers.get('ETag') || '';
-    return await res.blob();
+    const picture = await decodeTile(await res.blob());
+    return () => {
+      setSize(picture.width, picture.height);
+      paint.drawImage(picture, 0, 0);
+      release(picture);
+    };
+  }
+
+  // createImageBitmap decodes off the main thread; an <img> does it elsewhere.
+  async function decodeTile(blob) {
+    if (window.createImageBitmap) return createImageBitmap(blob);
+    const img = new Image(), url = URL.createObjectURL(blob);
+    img.src = url;
+    try { await img.decode(); } finally { URL.revokeObjectURL(url); }
+    return img;
+  }
+  function release(picture) { if (picture.close) picture.close(); }
+
+  function setSize(w, h) {
+    if (frame.width !== w || frame.height !== h) { frame.width = w; frame.height = h; }
+  }
+
+  // The format is described in core/host/delta.go.
+  async function unpackDelta(buffer) {
+    const v = new DataView(buffer), word = (at) => v.getUint16(at);
+    if (buffer.byteLength < 20 || v.getUint32(0) !== 0x524c4431) throw new Error('bad picture');
+    const hex = (at) => v.getUint32(at).toString(16).padStart(8, '0');
+    const tag = hex(4) + hex(8);
+    const w = word(12), h = word(14), moves = [], jobs = [];
+    let at = 20;
+    for (let i = 0; i < word(16); i++, at += 12) {
+      moves.push([0, 2, 4, 6, 8, 10].map((o) => word(at + o)));
+    }
+    for (let i = 0; i < word(18); i++) {
+      const x = word(at), y = word(at + 2), size = v.getUint32(at + 8);
+      at += 12;
+      jobs.push(decodeTile(new Blob([new Uint8Array(buffer, at, size)], { type: 'image/jpeg' }))
+        .then((picture) => ({ x, y, picture })));
+      at += size;
+    }
+    // Everything is decoded first, so the screen changes in one go.
+    const tiles = await Promise.all(jobs);
+    return () => {
+      setSize(w, h);
+      for (const [sx, sy, mw, mh, dx, dy] of moves) paint.drawImage(frame, sx, sy, mw, mh, dx, dy, mw, mh);
+      for (const { x, y, picture } of tiles) { paint.drawImage(picture, x, y); release(picture); }
+      deltaTag = tag;
+    };
   }
 
   function fitScale() {
@@ -718,40 +805,40 @@
     stage.classList.toggle('fill', zoomMode === 'fill');
   }
 
-  async function drawBlob(blob) {
-    const url = URL.createObjectURL(blob);
-    frame.src = url;                 // the old picture stays until this is ready
-    try { await frame.decode(); } catch (_) { URL.revokeObjectURL(url); return false; }
-    if (!connected) { URL.revokeObjectURL(url); clearFrame(); return false; }
+  function show(draw) {
+    if (!connected) { clearFrame(); return false; }
+    draw();
     frame.hidden = false;
     everConnected = true;
-    if (frameW !== frame.naturalWidth || frameH !== frame.naturalHeight) {
-      frameW = frame.naturalWidth; frameH = frame.naturalHeight;
+    if (frameW !== frame.width || frameH !== frame.height) {
+      frameW = frame.width; frameH = frame.height;
       applyZoom();
     }
-    if (lastUrl) URL.revokeObjectURL(lastUrl);
-    lastUrl = url;
     return true;
   }
 
   let wakeRetry = null;
+  // Counts sign-ins, so that a late answer to a request from before the last
+  // one (such as "not signed in") cannot end the new session.
+  let session = 0;
   async function loop() {
     let failures = 0;
-    while (connected) {
+    const mine = ++session;
+    while (connected && mine === session) {
       const started = performance.now();
       let fresh = false;
       try {
-        const blob = await fetchFrame();
-        if (blob) {
+        const draw = await fetchFrame();
+        if (mine !== session) return;
+        if (draw) {
           fresh = true;
-          const ok = await drawBlob(blob);
-          if (ok) frameTimes.push(performance.now());
+          if (show(draw)) frameTimes.push(performance.now());
         }
         lastFrameAt = Date.now();   // an unchanged screen is still a live one
         if (failures) { failures = 0; setStale(false); }
         if (!overlay.classList.contains('hidden')) hideOverlay();
       } catch (e) {
-        if (!connected) return;
+        if (!connected || mine !== session) return;
         if (e.code === 401) {
           connected = false;
           $('btnDisc').disabled = true;
@@ -761,6 +848,7 @@
           return;
         }
         failures++;
+        deltaTag = '';                // start again with a whole picture
         setStatus('Reconnecting…', 'warn');
         // One hiccup is not worth a banner; a second failure means the
         // picture is old and must not look live.
@@ -788,15 +876,36 @@
     setStatus(`${fps} fps`, 'live', `${frameW}×${frameH}`);
   }, 1000);
 
+  let connecting = false;
   async function connect() {
+    if (connecting) return;
+    connecting = true;
+    try { await signIn(); } finally { connecting = false; }
+  }
+  async function signIn() {
+    if (codePassword) {
+      const code = $('otp').value;
+      if (code.length !== 6) { errEl.textContent = 'Enter the six digits.'; return; }
+      const done = await startSession(codePassword, code);
+      if (done !== true) {
+        if (done === 'busy') askCode(codePassword, 'Too many attempts. Try again in a few minutes.');
+        else askCode(codePassword, 'That code did not work. Wait for the next one.');
+        return;
+      }
+      askCode('');
+      pwInput.value = last = ''; drawCells();
+      begin();
+      return;
+    }
     password = pwInput.value.trim();
     if (!plainPw && password.length > 0 && password.length < 12) {
       errEl.textContent = 'Fill in all 12 boxes.'; return;
     }
     if (!password) { errEl.textContent = 'Enter the access password.'; return; }
     const ok = await startSession(password);
-    if (!ok) {
-      errEl.textContent = 'Wrong password.';
+    if (ok === 'code') { askCode(password); password = ''; return; }
+    if (ok !== true) {
+      errEl.textContent = ok === 'busy' ? 'Too many attempts. Try again in a minute.' : 'Wrong password.';
       return;
     }
     pwInput.value = last = ''; drawCells();
@@ -832,7 +941,7 @@
         const why = (await res.text()).trim();
         inputQueue.length = 0;
         showNotice(/accessibility/i.test(why)
-          ? 'View only. On the device you are controlling, allow RDP Link under Accessibility, then try again.'
+          ? 'View only. On the device you are controlling, allow Remote Setu under Accessibility, then try again.'
           : 'View only. The other device does not allow control.');
       } else if (res && res.status === 409) {
         // The host cannot place the pointer (e.g. only one app is shared).
@@ -862,10 +971,10 @@
         b.hidden = info.platform !== 'android';
       });
       if (info.input === false) {
-        showNotice('View only. On the device you are controlling, allow RDP Link under Accessibility.');
+        showNotice('View only. On the device you are controlling, allow Remote Setu under Accessibility.');
       }
       if (info.screen === false) {
-        showNotice('The picture may be blank. On the Mac, allow RDP Link under Screen Recording.');
+        showNotice('The picture may be blank. On the Mac, allow Remote Setu under Screen Recording.');
       }
     } catch (_) { /* older hosts */ }
     drawCursor();
@@ -1236,7 +1345,7 @@
       if (!text) {
         // Nothing is written, so this computer's clipboard is not wiped.
         toast(data.available === false
-          ? 'To read the remote clipboard, allow RDP Link under Accessibility on that device.'
+          ? 'To read the remote clipboard, allow Remote Setu under Accessibility on that device.'
           : 'Remote clipboard is empty');
         return;
       }
@@ -1802,7 +1911,9 @@
 
   (async () => {
     if (password) {
-      if (await startSession(password)) { begin(); return; }
+      const ok = await startSession(password);
+      if (ok === true) { begin(); return; }
+      if (ok === 'code') { askCode(password); password = ''; return; }
       // The password from the link no longer works: ask again.
       password = '';
       pwInput.value = '';

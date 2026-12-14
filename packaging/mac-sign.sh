@@ -7,7 +7,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DIST="$ROOT/dist/macos"
-[[ -d "$DIST/RDP Link.app" ]] || { echo "run packaging/build-macos.sh first" >&2; exit 1; }
+[[ -d "$DIST/Remote Setu.app" ]] || { echo "run packaging/build-macos.sh first" >&2; exit 1; }
 
 # Re-sign with the same identity build-macos.sh uses. This used to force an
 # ad-hoc signature, which replaced a Developer ID signature and reset every
@@ -20,7 +20,7 @@ if [[ -n "${CODESIGN_IDENTITY:-}" ]]; then
   SIGN_OPTS+=(--options runtime --timestamp)
 fi
 [[ "$IDENTITY" == "-" ]] && rdplink_adhoc_warning
-/usr/bin/codesign "${SIGN_OPTS[@]}" "$DIST/RDP Link.app"
+/usr/bin/codesign "${SIGN_OPTS[@]}" "$DIST/Remote Setu.app"
 
 # Optional Apple notarization
 # Prefer credentials stored in the Keychain
@@ -37,11 +37,11 @@ notary_submit() {
 }
 if [[ -n "${NOTARY_KEYCHAIN_PROFILE:-}" ]] || [[ -n "${APPLE_ID:-}" && -n "${APPLE_APP_SPECIFIC_PASSWORD:-}" && -n "${APPLE_TEAM_ID:-}" ]]; then
   ZIP="$DIST/RDPLink-macos-notarize.zip"
-  (cd "$DIST" && zip -r "$ZIP" "RDP Link.app" >/dev/null)
+  (cd "$DIST" && zip -r "$ZIP" "Remote Setu.app" >/dev/null)
   echo "Submitting to Apple notary..."
   notary_submit "$ZIP"
   echo "Stapling..."
-  xcrun stapler staple "$DIST/RDP Link.app"
+  xcrun stapler staple "$DIST/Remote Setu.app"
   echo "Notarized."
 else
   echo "No APPLE_ID/APPLE_APP_SPECIFIC_PASSWORD/APPLE_TEAM_ID set — skipped notarization."

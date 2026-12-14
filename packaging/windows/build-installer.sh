@@ -46,10 +46,10 @@ GOOS=windows GOARCH=amd64 CGO_ENABLED=0 \
   go build -trimpath -ldflags "-s -w" -o "$DIST/office-rdp-rendezvous.exe" ./cmd/rendezvous
 
 cat > "$DIST/README.txt" <<'EOF'
-RDP Link for Windows
+Remote Setu for Windows
 ======================
 
-Developed by Tarun Mahajan — https://github.com/MahajanTarun/RDP-Link
+Developed by Tarun Mahajan — https://github.com/MahajanTarun/Remote-Setu
 Licensed under the MIT License (see LICENSE). Third-party notices are in
 THIRD_PARTY_NOTICES.md.
 

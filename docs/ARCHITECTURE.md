@@ -1,6 +1,6 @@
-# RDP Link architecture
+# Remote Setu architecture
 
-This document explains how the complete RDP Link system works end to end:
+This document explains how the complete Remote Setu system works end to end:
 components, data flows, security model, and deployment topologies. Mermaid
 diagrams render on GitHub and in most Markdown viewers.
 

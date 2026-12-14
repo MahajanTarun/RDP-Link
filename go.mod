@@ -1,4 +1,4 @@
-module github.com/MahajanTarun/RDP-Link
+module github.com/MahajanTarun/Remote-Setu
 
 go 1.26.0
 
@@ -10,6 +10,7 @@ require (
 	github.com/hashicorp/mdns v1.0.7
 	github.com/kbinani/screenshot v0.0.0-20250624051815-089614a94018
 	github.com/pion/mediadevices v0.10.1
+	rsc.io/qr v0.2.0
 )
 
 require (

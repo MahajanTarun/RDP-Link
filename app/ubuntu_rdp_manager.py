@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""RDP Link — entry point.
+"""Remote Setu — entry point.
 
 GUI mode:      python3 ubuntu_rdp_manager.py
 Headless CLI:  python3 ubuntu_rdp_manager.py --id
@@ -13,7 +13,7 @@ Headless CLI:  python3 ubuntu_rdp_manager.py --id
 
 The CLI never imports tkinter, so it works over SSH and in containers/CI.
 The legacy --connect-profile path talks to FreeRDP; --connect accepts a
-profile name, an RDP Link peer ID, a host:port or an http(s) URL.
+profile name, a Remote Setu peer ID, a host:port or an http(s) URL.
 """
 
 import os

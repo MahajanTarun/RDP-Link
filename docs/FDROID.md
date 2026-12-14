@@ -53,7 +53,7 @@
    License: MIT
    SourceCode: https://github.com/<org>/office-rdp
    IssueTracker: https://github.com/<org>/office-rdp/issues
-   AutoName: RDP Link
+   AutoName: Remote Setu
 
    RepoType: git
    Repo: https://github.com/<org>/office-rdp.git

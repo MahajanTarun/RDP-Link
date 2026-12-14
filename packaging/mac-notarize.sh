@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Optional Apple notarization helper for RDP Link macOS artifacts.
+# Optional Apple notarization helper for Remote Setu macOS artifacts.
 # Usage:
 #   packaging/mac-notarize.sh dist/macos/RDPLink-macos.dmg
 #

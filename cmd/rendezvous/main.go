@@ -6,7 +6,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/MahajanTarun/RDP-Link/rendezvous"
+	"github.com/MahajanTarun/Remote-Setu/rendezvous"
 )
 
 func main() {

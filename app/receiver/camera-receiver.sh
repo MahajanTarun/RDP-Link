@@ -251,7 +251,7 @@ do_install() {
   # unprivileged user that can reach nothing but the video devices.
   $SUDO tee "/etc/systemd/system/$SERVICE.service" >/dev/null <<EOF
 [Unit]
-Description=RDP Link camera receiver (MacCamera)
+Description=Remote Setu camera receiver (MacCamera)
 After=network.target
 
 [Service]

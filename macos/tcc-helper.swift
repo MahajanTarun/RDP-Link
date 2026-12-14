@@ -1,4 +1,4 @@
-// Small helper for the RDP Link setup assistant. It reports and requests the
+// Small helper for the Remote Setu setup assistant. It reports and requests the
 // macOS privacy permissions the host/guest needs, and opens the right Settings
 // pane. Compiled at packaging time and bundled with the app.
 import Foundation

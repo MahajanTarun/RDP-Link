@@ -87,7 +87,7 @@
     const lan = b.id === 'wLan';
     wire.dataset.m = lan ? 'lan' : 'wan';
     $('#wireText').textContent = lan
-      ? 'On the same Wi-Fi or office network the two devices talk directly. The relay is not involved.'
+      ? 'On Wi-Fi, Ethernet or a cable straight between them, the two devices talk directly over an encrypted connection. The relay is not involved.'
       : 'Over the internet the shared device keeps an outgoing connection to your relay, so you never open a port on your router.';
   });
 

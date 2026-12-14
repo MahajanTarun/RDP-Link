@@ -96,7 +96,7 @@ class MainActivity : Activity() {
         urlView.setText(savedInstanceState?.getString("url") ?: "")
 
         findViewById<Button>(R.id.copyId).setOnClickListener {
-            copy(peerIdView.text.toString(), "RDP Link ID")
+            copy(peerIdView.text.toString(), "Remote Setu ID")
         }
         findViewById<Button>(R.id.copyLan).setOnClickListener {
             copy(lanView.text.toString(), "Address")
@@ -128,7 +128,7 @@ class MainActivity : Activity() {
         }
         findViewById<Button>(R.id.enableA11y).setOnClickListener {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-            toast("Turn on RDP Link in this list")
+            toast("Turn on Remote Setu in this list")
         }
         findViewById<Button>(R.id.setupBtn).setOnClickListener { showSetup() }
         findViewById<Button>(R.id.inboxClear).setOnClickListener {
@@ -287,11 +287,11 @@ class MainActivity : Activity() {
         } catch (_: Exception) {
             null
         }
-        return if (ip == null) "Not on a local network" else "$ip:$port"
+        return if (ip == null) "Not on a local network" else "https://$ip:$port"
     }
 
     private fun copy(value: String, label: String, secret: Boolean = false) {
-        val clip = ClipData.newPlainText("RDP Link", value)
+        val clip = ClipData.newPlainText("Remote Setu", value)
         if (secret && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             // Keeps the password out of Android's clipboard preview.
             clip.description.extras = android.os.PersistableBundle().apply {
@@ -436,7 +436,7 @@ class MainActivity : Activity() {
 
     private fun openViewer(raw: String) {
         if (raw.isBlank()) {
-            toast("Enter an address or RDP Link ID")
+            toast("Enter an address or Remote Setu ID")
             return
         }
         var target = raw
@@ -450,7 +450,7 @@ class MainActivity : Activity() {
         }
         val checked = checkedAddress(target)
         if (checked == null) {
-            toast("That is not a valid address. Use host:port or a 9-digit RDP Link ID.")
+            toast("That is not a valid address. Use host:port or a 9-digit Remote Setu ID.")
             return
         }
         remember(checked)
@@ -462,7 +462,7 @@ class MainActivity : Activity() {
     /**
      * Returns the address in a form the viewer can open, or null when it is
      * not one (two addresses run together, a port out of range, spaces…).
-     * A host without a port gets the RDP Link port.
+     * A host without a port gets the Remote Setu port.
      */
     private fun checkedAddress(target: String): String? {
         if (target.any { it.isWhitespace() }) return null

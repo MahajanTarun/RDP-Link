@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/subtle"
 	"crypto/tls"
 	_ "embed"
@@ -28,8 +29,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/MahajanTarun/RDP-Link/core/clipboard"
-	"github.com/MahajanTarun/RDP-Link/core/input"
+	"github.com/MahajanTarun/Remote-Setu/core/clipboard"
+	"github.com/MahajanTarun/Remote-Setu/core/input"
 	"github.com/pion/mediadevices"
 	_ "github.com/pion/mediadevices/pkg/driver/screen"
 )
@@ -55,9 +56,17 @@ type Agent struct {
 	// Display is the monitor index being captured. It can be changed while
 	// the agent is running through POST /display.
 	Display int
-	// TLSCert and TLSKey switch the HTTP API to HTTPS when both are set.
+	// TLSCert and TLSKey turn on HTTPS when both are set. Plain HTTP is then
+	// accepted from this machine only.
 	TLSCert string
 	TLSKey  string
+	tlsPin  string // SHA-256 of the certificate in use, lower-case hex
+	// TwoFactorFile holds the secret of two-factor login; see twofactor.go.
+	TwoFactorFile  string
+	codeMu         sync.Mutex
+	codeLastStep   int64
+	codeWrong      int
+	codeFirstWrong time.Time
 	// Device bridge configuration (all optional).
 	//
 	// The host's microphone/system audio and its camera are privacy
@@ -87,6 +96,12 @@ type Agent struct {
 	frameSeq  uint64
 	frameHash uint64
 	vt        *mediadevices.VideoTrack
+
+	// encodeMu lets one request encode a whole picture for all of them.
+	encodeMu sync.Mutex
+	// sent holds the pictures viewers have, to send only what changed.
+	sentMu sync.Mutex
+	sent   []sentFrame
 
 	// Capture health: ScreenCaptureKit can block forever on some macOS
 	// builds, so the HTTP loop uses a watchdog and then falls back to the
@@ -164,6 +179,10 @@ const (
 	maxMediaTokens = 64
 	// sessionCookie is the name of the browser session cookie.
 	sessionCookie = "rdplink_sid"
+	// secureCookie is its name on a direct HTTPS connection. Browsers do not
+	// let a plain page replace a Secure cookie of the same name, so sharing
+	// one name would block logins after encryption is turned off.
+	secureCookie = "rdplink_ssid"
 	// maxClipboardBody caps a clipboard write from a guest.
 	maxClipboardBody = 1 << 20
 	// clipboardCacheTTL is how long a clipboard read is reused.
@@ -248,9 +267,6 @@ func (a *Agent) FramePNG() ([]byte, uint64) {
 	return buf.Bytes(), seq
 }
 
-// FrameJPEG returns the latest JPEG frame and a content hash. The hash only
-// changes when the captured pixels change, so a viewer polling a static screen
-// receives 304 Not Modified instead of re-downloading identical bytes.
 // SetDisplay switches the captured monitor. Out-of-range indexes are ignored.
 func (a *Agent) SetDisplay(index int) bool {
 	if index < 0 || index >= displayCount() {
@@ -291,13 +307,16 @@ func (a *Agent) CurrentDisplay() int {
 	return a.Display
 }
 
+// FrameJPEG returns the current picture, encoded when it is first asked for,
+// and a tag that changes only when the pixels do.
 func (a *Agent) FrameJPEG() ([]byte, string, uint64) {
 	a.mu.Lock()
-	defer a.mu.Unlock()
-	if len(a.frameJPG) > 0 {
-		return a.frameJPG, "image/jpeg", a.frameHash
+	img, tag, data := a.raw, a.frameHash, a.frameJPG
+	a.mu.Unlock()
+	if len(data) == 0 && img != nil {
+		data, _ = a.jpegOf(img, tag)
 	}
-	return nil, "image/jpeg", a.frameHash
+	return data, "image/jpeg", tag
 }
 
 // auth enforces the access password, with the same throttling used by every
@@ -336,7 +355,7 @@ func (a *Agent) auth(w http.ResponseWriter, r *http.Request) bool {
 		}
 		if a.passwordMatches(supplied) {
 			a.refundAttempt(ip)
-			return true
+			return a.passwordIsEnough(w)
 		}
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return false
@@ -357,6 +376,22 @@ func (a *Agent) auth(w http.ResponseWriter, r *http.Request) bool {
 	return false
 }
 
+// passwordIsEnough refuses a correct password that came without a sign-in
+// code. With two-factor login on, only POST /session can finish the login.
+func (a *Agent) passwordIsEnough(w http.ResponseWriter) bool {
+	if secret, err := a.twoFactorSecret(); secret == "" && err == nil {
+		return true
+	}
+	needCode(w, "code needed")
+	return false
+}
+
+// needCode tells the client to ask for a sign-in code.
+func needCode(w http.ResponseWriter, message string) {
+	w.Header().Set("X-Rdp-Need", "code")
+	http.Error(w, message, http.StatusUnauthorized)
+}
+
 // tooManyAttempts writes a distinct 429 so clients can tell a temporary
 // throttle from a wrong password and back off for the right amount of time.
 func (a *Agent) tooManyAttempts(w http.ResponseWriter) {
@@ -366,10 +401,17 @@ func (a *Agent) tooManyAttempts(w http.ResponseWriter) {
 
 // cookieSessionToken extracts a browser session token from the cookie only.
 func cookieSessionToken(r *http.Request) string {
-	if cookie, err := r.Cookie(sessionCookie); err == nil && cookie.Value != "" {
+	if cookie, err := r.Cookie(cookieName(r)); err == nil {
 		return cookie.Value
 	}
 	return ""
+}
+
+func cookieName(r *http.Request) string {
+	if r.TLS != nil {
+		return secureCookie
+	}
+	return sessionCookie
 }
 
 // mediaGrant is a short-lived credential limited to one purpose.
@@ -501,6 +543,9 @@ func (a *Agent) handleSession(w http.ResponseWriter, r *http.Request) {
 		// itself does not have to be sent.
 		Nonce string `json:"nonce"`
 		Proof string `json:"proof"`
+		// Code is the six-digit sign-in code; see twofactor.go.
+		Code      string `json:"code"`
+		CodeProof string `json:"codeProof"`
 	}
 	_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body)
 	if supplied == "" {
@@ -511,13 +556,31 @@ func (a *Agent) handleSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	authenticated := false
+	key := ""
 	if body.Nonce != "" {
-		authenticated = a.validProof(body.Nonce, body.Proof)
+		key = a.proofKey(body.Nonce, body.Proof)
+		authenticated = key != ""
 	} else {
 		authenticated = a.passwordMatches(supplied)
 	}
 	if !authenticated {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	switch err := a.checkCode(body.Code, body.Nonce, body.CodeProof); {
+	case err == nil:
+	case errors.Is(err, errCodeNeeded):
+		a.refundAttempt(ip)
+		needCode(w, err.Error())
+		return
+	case errors.Is(err, errTooManyCodes):
+		auditLog("too many wrong sign-in codes; last from " + ip)
+		w.Header().Set("Retry-After", strconv.Itoa(int(codeWindow/time.Second)))
+		http.Error(w, err.Error(), http.StatusTooManyRequests)
+		return
+	default:
+		auditLog("sign-in code refused for " + ip + ": " + err.Error())
+		needCode(w, err.Error())
 		return
 	}
 	a.refundAttempt(ip)
@@ -532,7 +595,7 @@ func (a *Agent) handleSession(w http.ResponseWriter, r *http.Request) {
 	// transport instead of being hard-coded.
 	// #nosec G124 -- Secure is set for every HTTPS request (see above).
 	http.SetCookie(w, &http.Cookie{
-		Name:     sessionCookie,
+		Name:     cookieName(r),
 		Value:    token,
 		Path:     "/",
 		HttpOnly: true,
@@ -541,10 +604,14 @@ func (a *Agent) handleSession(w http.ResponseWriter, r *http.Request) {
 		MaxAge:   int(sessionTTL / time.Second),
 	})
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]any{
+	answer := map[string]any{
 		"token":     token,
 		"expiresIn": int(sessionTTL / time.Second),
-	})
+	}
+	if key != "" {
+		answer["hostProof"] = a.hostProof(key, body.Nonce)
+	}
+	_ = json.NewEncoder(w).Encode(answer)
 }
 
 // handleMediaToken issues a short-lived, read-only token for players that
@@ -573,6 +640,9 @@ func (a *Agent) handleMediaToken(w http.ResponseWriter, r *http.Request) {
 		authorized = a.passwordMatches(supplied)
 		if authorized {
 			a.refundAttempt(ip)
+			if !a.passwordIsEnough(w) {
+				return
+			}
 		}
 	} else if token := cookieSessionToken(r); token != "" {
 		authorized = a.validSession(token)
@@ -722,6 +792,7 @@ func (a *Agent) Serve() error {
 		w.Header().Set("Content-Type", mime)
 		w.Write(f)
 	})
+	mux.HandleFunc("/frame.delta", a.handleFrameDelta)
 	mux.HandleFunc("/input", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			http.Error(w, "method", http.StatusMethodNotAllowed)
@@ -739,7 +810,7 @@ func (a *Agent) Serve() error {
 		if err := input.Inject(ev); err != nil {
 			if errors.Is(err, input.ErrPermissionDenied) {
 				http.Error(w,
-					"accessibility permission required: grant RDP Link access in "+
+					"accessibility permission required: grant Remote Setu access in "+
 						"System Settings → Privacy & Security → Accessibility",
 					http.StatusForbidden)
 				return
@@ -996,6 +1067,9 @@ func (a *Agent) Serve() error {
 	// unauthenticated caller learns nothing about the mode.
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		setSecurityHeaders(w, r)
+		if a.tlsPin != "" && !requireTLS(w, r) {
+			return
+		}
 		// A client that sends its headers and then stalls must not hold a
 		// connection for ever. Streams and WebSockets manage their own
 		// lifetime and are left alone.
@@ -1025,8 +1099,10 @@ func (a *Agent) Serve() error {
 			return fmt.Errorf("tls: %w", err)
 		}
 		cfg := &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12}
+		sum := sha256.Sum256(cert.Certificate[0])
+		a.tlsPin = hex.EncodeToString(sum[:])
 		for i, ln := range listeners {
-			listeners[i] = tls.NewListener(ln, cfg)
+			listeners[i] = newSniffListener(ln, cfg)
 		}
 	}
 	errCh := make(chan error, len(listeners))

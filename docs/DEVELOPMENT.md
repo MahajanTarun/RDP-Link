@@ -1,7 +1,7 @@
 # Development guide
 
 How to set up a dev environment, build every platform, run the test gates, and
-contribute changes to RDP Link. For architecture, see
+contribute changes to Remote Setu. For architecture, see
 [`ARCHITECTURE.md`](ARCHITECTURE.md); for releasing, see
 [`RELEASING.md`](RELEASING.md).
 

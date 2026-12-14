@@ -22,7 +22,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/MahajanTarun/RDP-Link/core/identity"
+	"github.com/MahajanTarun/Remote-Setu/core/identity"
 )
 
 const (

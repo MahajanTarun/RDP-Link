@@ -1,4 +1,4 @@
-# Remmina — Lessons for RDP Link (RDP Link upgrade)
+# Remmina — Lessons for Remote Setu (Remote Setu upgrade)
 
 > Reviewed from https://remmina.org/remmina-features/ and https://gitlab.com/Remmina/Remmina. This is a comparative analysis to inform the plan in `docs/PLAN-office-rdp.md`. No code changes made.
 
@@ -6,7 +6,7 @@
 Remmina is a mature, multi-protocol remote connection manager (GTK/Qt direction) supporting RDP, VNC, SSH, SFTP, SPICE, NX, XDMCP, WWW, EXEC, with a plugin architecture. It focuses on **connection management, protocol translation via FreeRDP/VNC/SPICE libs, tunneling/SSH, and UX polish** rather than being a self-hosting "RDP host server + P2P rendezvous" like AnyDesk/RustDesk.
 
 ## What Remmina does well (adopt ideas)
-| Area | Notes | Apply to RDP Link? |
+| Area | Notes | Apply to Remote Setu? |
 |---|---|---|
 | **Plugin model** | Per-protocol plugins (RDP/VNC/SPICE/SSH/SFTP/etc.), clear feature toggles. | Yes — structure `core/transport/` as protocol/transport plugins (RDP-compat, native P2P/DTLS, VNC fallback). Keep FreeRDP for `legacyRdp` as a "plugin". |
 | **Connection UX** | Groups, recent list, double-click connect, remember view mode per connection, tabs, search, tray, keystrokes, host key customization, fullscreen behavior. | Strongly — mirror launcher UX in `app/ui/app.py` (groups/tabs/recent/search), keep "thin launcher" feel. |
@@ -31,7 +31,7 @@ Remmina is a mature, multi-protocol remote connection manager (GTK/Qt direction)
 3. **RDP options mapping**: For legacy, expose gateway, share folder/drive, sound/mic, printers/serial/smartcard, console attach, fast-path, glyph cache, ignore-cert, auto-reconnect toggles in Profile Editor (extend `rdp_manager/ui/editor.py`).
 4. **Tunneling reuse**: Add "SSH tunnel" option to legacy profiles (reuse `ssh` + parsed config) similar to Remmina; document in `docs/INSTALL.md`.
 5. **Diagnostics alignment**: Add screenshot capture action + configurable folder/filename + "prevent clipboard" option; extend doctor output.
-6. **Don't fork Remmina**: Better to learn from it and extend RDP Link's strengths (thin, watchdog, device bridges, mDNS/LAN UX) rather than rewriting to GTK plugin system wholesale. Rust core + thin shell matches our needs better for Android/Windows service/ICE.
+6. **Don't fork Remmina**: Better to learn from it and extend Remote Setu's strengths (thin, watchdog, device bridges, mDNS/LAN UX) rather than rewriting to GTK plugin system wholesale. Rust core + thin shell matches our needs better for Android/Windows service/ICE.
 
 ## Impact on implementation file (`docs/PLAN-office-rdp.md`)
 - **§9.2/architecture**: Add "transport plugin model" note (RDP-compat via FreeRDP plugin, Native P2P plugin) to align with Remmina's proven pattern.

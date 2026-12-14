@@ -8,7 +8,7 @@ __pycache__/
 build/
 dist/
 *.spec
-!RDP Link.spec
+!Remote Setu.spec
 *.app/
 *.dmg
 

@@ -1,4 +1,4 @@
-"""Authenticating to an RDP Link host without sending the password.
+"""Authenticating to a Remote Setu host without sending the password.
 
 The host issues a single-use nonce (GET /session/challenge) and the client
 answers with HMAC-SHA256(key=password, message=nonce). The reply is a session
@@ -15,12 +15,15 @@ challenge with an error and be handed the password.
 Credentials are bound to the host they were issued for and are not carried
 along when a server redirects to a different one.
 
-Self-signed HTTPS hosts (``office-rdp --host --tls``) are verified by pinning
-the certificate fingerprint the host prints at start-up.
+A host encrypts with a self-signed certificate. secure_base() finds out and
+accepts it, and the login then checks it: the host must return a proof that
+needs the password and names that certificate. A pinned fingerprint
+(RDPLINK_TLS_FINGERPRINT) is checked before anything is sent.
 """
 
 import hashlib
 import hmac
+import http.client
 import json
 import os
 import re
@@ -39,7 +42,7 @@ PASSWORD_HEADER = "X-Office-Password"
 # First path segment(s) of every host API endpoint; used to find the host's
 # base URL (which may carry a relay prefix such as /t/123456789).
 _API_RE = re.compile(
-    r"^(?P<base>.*?)/(?:info|clipboard|frame\.(?:jpg|png)|displays|display|"
+    r"^(?P<base>.*?)/(?:info|clipboard|frame\.(?:jpg|png|delta)|displays|display|"
     r"input|record/\w+|files|download|upload|capabilities|quit|media-token|"
     r"audio|camera\.mjpg|usb/\w+)$")
 
@@ -60,13 +63,30 @@ def proof(password, nonce):
     return hmac.new(password.encode(), nonce.encode(), hashlib.sha256).hexdigest()
 
 
+def is_loopback(url):
+    host = (urllib.parse.urlsplit(url or "").hostname or "").lower()
+    return host in ("localhost", "::1") or host.startswith("127.")
+
+
+TWO_FACTOR_FILE = os.path.join(os.path.expanduser("~"), ".config", "office-rdp",
+                               "two-factor.json")
+
+
+def _own_two_factor_secret(url):
+    """The sign-in secret, when `url` is the host running on this machine."""
+    if not is_loopback(url):
+        return ""
+    try:
+        with open(TWO_FACTOR_FILE, encoding="utf-8") as fh:
+            return str(json.load(fh).get("secret") or "")
+    except (OSError, ValueError, AttributeError):
+        return ""
+
+
 def may_send_password(url):
     """True when the password itself may travel to `url` (TLS or loopback)."""
     parts = urllib.parse.urlsplit(url or "")
-    if parts.scheme == "https":
-        return True
-    host = (parts.hostname or "").lower()
-    return host in ("localhost", "::1") or host.startswith("127.")
+    return parts.scheme == "https" or is_loopback(url)
 
 
 class _CredentialSafeRedirect(urllib.request.HTTPRedirectHandler):
@@ -109,11 +129,6 @@ def system_context():
     return context
 
 
-urllib.request.install_opener(urllib.request.build_opener(
-    urllib.request.HTTPSHandler(context=system_context()),
-    _CredentialSafeRedirect()))
-
-
 def base_of(url):
     """Base URL of the host that `url` belongs to, or None if unknown."""
     match = _API_RE.match(url.split("?", 1)[0])
@@ -133,9 +148,12 @@ class HostAuth:
         self._expiry = 0.0
         self._legacy = False   # host has no challenge endpoint
         self._last_failure = 0.0
-        # "", "password", "busy", "offline" or "insecure" (the host offers no
-        # challenge and the link is not private enough for the password)
+        # "", "password", "code" (a sign-in code is needed), "busy", "offline",
+        # "insecure" (the host offers no challenge and the link is not private
+        # enough for the password) or "impostor" (something in between)
         self.problem = ""
+        self.code = ""         # six digits, used for one login
+        self.code_refused = False
 
     def headers(self, extra=None):
         """Headers for one request (a copy of `extra` plus the credential)."""
@@ -164,6 +182,11 @@ class HostAuth:
         with self._lock:
             self._token, self._expiry = "", 0.0
 
+    def give_code(self, code):
+        """Use a sign-in code for the next login, without the usual pause."""
+        with self._lock:
+            self.code, self._last_failure = code, 0.0
+
     def _login(self):
         now = time.time()
         if now - self._last_failure < self.RETRY_AFTER:
@@ -190,13 +213,22 @@ class HostAuth:
         if not nonce:
             # The host answered but has no challenge endpoint: an older
             # release, or the Android host. Use the password header.
-            if may_send_password(self.base):
+            if _links.get(_netloc(self.base)):
+                # Every host that encrypts this way offers a challenge.
+                self._last_failure, self.problem = now, "impostor"
+            elif may_send_password(self.base):
                 self._legacy = True
             else:
                 self._last_failure, self.problem = now, "insecure"
             return
-        body = json.dumps({"nonce": nonce,
-                           "proof": proof(self.password, nonce)}).encode()
+        fields = {"nonce": nonce, "proof": proof(self.password, nonce)}
+        code, self.code = self.code, ""
+        own_secret = _own_two_factor_secret(self.base)
+        if code:
+            fields["code"] = code
+        elif own_secret:
+            fields["codeProof"] = proof(own_secret, nonce)
+        body = json.dumps(fields).encode()
         request = urllib.request.Request(
             self.base + "/session", data=body, method="POST",
             headers={"Content-Type": "application/json"})
@@ -205,10 +237,23 @@ class HostAuth:
                 data = json.load(response)
         except urllib.error.HTTPError as exc:
             self._last_failure = now
-            self.problem = "busy" if exc.code == 429 else "password"
+            if exc.code == 429:
+                self.problem = "busy"
+            elif exc.headers.get("X-Rdp-Need") == "code":
+                self.problem, self.code_refused = "code", bool(code)
+            else:
+                self.problem = "password"
             return
         except Exception:
             self._last_failure, self.problem = now, "offline"
+            return
+        link = host_link(self.base)
+        answer = data.get("hostProof")
+        if link and (answer or link != "plain") and not hmac.compare_digest(
+                str(answer or ""),
+                proof(self.password, f"rdplink-host|{nonce}|{link}")):
+            # Not the host, or somebody sits between it and us.
+            self._last_failure, self.problem = now, "impostor"
             return
         self._token = data.get("token") or ""
         ttl = int(data.get("expiresIn") or 0)
@@ -281,7 +326,45 @@ def pinned_context(host, port, fingerprint, timeout=6):
     return context
 
 
-_pinned = {"context": None}
+_contexts = {}          # netloc -> context that trusts one certificate
+_links = {}             # netloc -> what that host must name in its proof
+
+
+def _netloc(url):
+    parts = urllib.parse.urlsplit(url or "")
+    port = parts.port or (443 if parts.scheme == "https" else 80)
+    return f"{(parts.hostname or '').lower()}:{port}"
+
+
+def host_link(base_url):
+    """What the host at `base_url` must name in its login proof.
+
+    The fingerprint for a host whose certificate nobody vouched for, "plain"
+    for an unencrypted one, and "" where there is nothing to compare: on this
+    machine, and behind a certificate that was verified in another way.
+    """
+    parts = urllib.parse.urlsplit(base_url)
+    if parts.path.strip("/"):
+        return ""                # a path means a relay: encryption ends there
+    if parts.scheme == "https":
+        return _links.get(_netloc(base_url), "")
+    return "" if is_loopback(base_url) else "plain"
+
+
+class _PinnedHTTPSHandler(urllib.request.HTTPSHandler):
+    """HTTPS that trusts a pinned host by its certificate, all others by CA."""
+
+    def https_open(self, req):
+        context = _contexts.get(_netloc(req.full_url)) or self._context
+        return self.do_open(http.client.HTTPSConnection, req, context=context)
+
+
+def _install_opener():
+    urllib.request.install_opener(urllib.request.build_opener(
+        _PinnedHTTPSHandler(context=system_context()), _CredentialSafeRedirect()))
+
+
+_install_opener()
 
 
 def install_pin(base_url, fingerprint):
@@ -294,12 +377,79 @@ def install_pin(base_url, fingerprint):
     if parts.scheme != "https" or not fingerprint:
         return None
     context = pinned_context(parts.hostname, parts.port or 443, fingerprint)
-    urllib.request.install_opener(urllib.request.build_opener(
-        urllib.request.HTTPSHandler(context=context), _CredentialSafeRedirect()))
-    _pinned["context"] = context
+    _contexts[_netloc(base_url)] = context
     return context
 
 
-def connection_context():
-    """Context for http.client connections: the pinned one, else the system's."""
-    return _pinned["context"] or system_context()
+def connection_context(base_url=""):
+    """Context for http.client connections to `base_url`."""
+    return _contexts.get(_netloc(base_url)) or system_context()
+
+
+def _trust_for_login(secure, timeout):
+    """Take a host's own certificate as it comes; the login then checks it."""
+    parts = urllib.parse.urlsplit(secure)
+    pem = ssl.get_server_certificate(
+        (parts.hostname, parts.port or 443), timeout=timeout)
+    seen = hashlib.sha256(ssl.PEM_cert_to_DER_cert(pem)).hexdigest()
+    install_pin(secure, seen)
+    _links[_netloc(secure)] = seen
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def secure_base(base_url, timeout=6):
+    """The address to use for a host: encrypted whenever the host offers it.
+
+    Hosts since 0.3 refuse plain connections from other machines with status
+    426. Their certificate is self-signed, so it is taken as it comes and
+    checked at the login, where the host has to name it in a proof that needs
+    the password. Older hosts and the relay are returned unchanged.
+    """
+    base = (base_url or "").rstrip("/")
+    parts = urllib.parse.urlsplit(base)
+    if not parts.hostname or parts.path:
+        return base
+    if parts.scheme == "https":
+        # Typed or copied with https: the same self-signed certificate, unless
+        # it is already pinned or a known authority vouches for it.
+        if _netloc(base) in _contexts:
+            return base
+        fingerprint = os.environ.get("RDPLINK_TLS_FINGERPRINT", "").strip()
+        if fingerprint:
+            install_pin(base, fingerprint)
+            return base
+        try:
+            urllib.request.urlopen(base + "/session/challenge",
+                                   timeout=timeout).close()
+        except urllib.error.HTTPError as exc:
+            exc.close()
+        except (OSError, http.client.HTTPException) as exc:
+            reason = getattr(exc, "reason", exc)
+            if isinstance(reason, ssl.SSLCertVerificationError):
+                _trust_for_login(base, timeout)
+        return base
+    if parts.scheme != "http" or is_loopback(base):
+        return base
+    opener = urllib.request.build_opener(_NoRedirect())
+    try:
+        with opener.open(base + "/session/challenge", timeout=timeout):
+            return base
+    except urllib.error.HTTPError as exc:
+        exc.close()
+        if exc.code != 426:
+            return base
+    except (OSError, ValueError, http.client.HTTPException):
+        return base              # unreachable: the caller reports it
+    secure = urllib.parse.urlunsplit(parts._replace(
+        scheme="https", netloc=_netloc(base) if ":" not in (parts.hostname or "")
+        else f"[{parts.hostname}]:{parts.port or 80}"))
+    fingerprint = os.environ.get("RDPLINK_TLS_FINGERPRINT", "").strip()
+    if fingerprint:
+        install_pin(secure, fingerprint)
+        return secure
+    _trust_for_login(secure, timeout)
+    return secure

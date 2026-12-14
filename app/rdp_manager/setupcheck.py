@@ -61,7 +61,7 @@ def _agent_binary():
     here = os.path.dirname(os.path.abspath(__file__))
     app_root = os.path.dirname(here)
     candidates = [
-        os.path.join(app_root, "dist", "macos", "RDP Link.app", "Contents", "MacOS", "office-rdp"),
+        os.path.join(app_root, "dist", "macos", "Remote Setu.app", "Contents", "MacOS", "office-rdp"),
         os.path.join(os.path.dirname(sys.executable), "office-rdp"),
         os.path.join(os.path.dirname(sys.executable), "office-rdp.exe"),
         "/usr/bin/office-rdp",
@@ -188,14 +188,15 @@ def _open_url(url):
 def _windows_items():
     items = []
     code, out = _run(["netsh", "advfirewall", "firewall", "show", "rule",
-                      "name=RDP Link"])
-    allowed = code == 0 and "RDP Link" in out
+                      "name=Remote Setu"])
+    allowed = code == 0 and "Remote Setu" in out
     items.append(_item("firewall", "Windows Firewall rule",
                        "ok" if allowed else "fail",
                        "Present" if allowed else "Missing",
                        None if allowed else "Allow",
                        None if allowed else _win_firewall))
-    # Startup entry for the launcher.
+    # Startup entry for the launcher, under the app's earlier name so that an
+    # upgrade does not start it twice.
     import winreg  # noqa: PLC0415 - Windows only
     key = r"Software\Microsoft\Windows\CurrentVersion\Run"
     found = False
@@ -222,7 +223,7 @@ def _windows_items():
 
 def _win_firewall():
     params = (
-        'advfirewall firewall add rule name="RDP Link" dir=in action=allow '
+        'advfirewall firewall add rule name="Remote Setu" dir=in action=allow '
         'program="%s" enable=yes profile=private' % (sys.executable,)
     )
     try:
@@ -271,7 +272,7 @@ def _linux_items():
                        "Loaded" if vcam else "Not loaded",
                        None if vcam else "Load",
                        None if vcam else (lambda: _pkexec(
-                           "modprobe v4l2loopback video_nr=10 card_label='RDP Link Camera'"))))
+                           "modprobe v4l2loopback video_nr=10 card_label='Remote Setu Camera'"))))
     usbip = os.path.exists("/sys/module/usbip_host")
     items.append(_item("usbip", "USB/IP export (usbip-host)",
                        "ok" if usbip else "warn",

@@ -1,4 +1,4 @@
-# RDP Link documentation index
+# Remote Setu documentation index
 
 Start here, then dive into the topic you need.
 

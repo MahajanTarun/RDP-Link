@@ -1,6 +1,6 @@
 # Setup & permissions
 
-RDP Link aims for "install, open, use". This page lists what the installer and
+Remote Setu aims for "install, open, use". This page lists what the installer and
 the in-app **Setup & permissions** assistant do automatically, and which
 consents are reserved for the user by each OS.
 
@@ -17,7 +17,7 @@ or **Setup & permissions** on Android.
 | | Host at login (LaunchAgent) | `.pkg` postinstall and the assistant "Install" |
 | | Screen recording / Accessibility / Camera / Mic requests | Bundled `rdp-link-tcc` helper triggers the system prompt and opens the right Settings pane |
 | | Status detection for every permission | assistant |
-| **Windows** | Firewall rule `RDP Link` | NSIS installer and assistant |
+| **Windows** | Firewall rule `Remote Setu` | NSIS installer and assistant |
 | | Start at login (HKCU Run) | assistant "Install" |
 | | Camera/mic privacy settings | assistant deep-links `ms-settings:privacy-*` |
 | **Linux** | `v4l2loopback` + `usbip-host` load, uinput udev rule | `.deb` postinstall and assistant |

@@ -1,8 +1,8 @@
 #!/bin/bash
-# install.sh — one-command installer for RDP Link.
+# install.sh — one-command installer for Remote Setu.
 #
 # Guest (client) + GUI and CLI in one binary/app:
-#   curl -fsSL https://raw.githubusercontent.com/YOURORG/RDP-Link/main/install.sh -o /tmp/urdm-install.sh
+#   curl -fsSL https://raw.githubusercontent.com/YOURORG/Remote-Setu/main/install.sh -o /tmp/urdm-install.sh
 #   bash /tmp/urdm-install.sh guest          # guest on macOS or Linux
 #
 # Host (the Ubuntu machine being connected to):
@@ -12,12 +12,12 @@
 #   ./install.sh guest | host | both | --uninstall
 #
 # After installing the guest you get BOTH interfaces:
-#   macOS:  "RDP Link" app (GUI)   +  `rdplink` command (CLI)
+#   macOS:  "Remote Setu" app (GUI)   +  `rdplink` command (CLI)
 #   Linux:  `rdp-link` (`rdplink` alias)  GUI with no args, CLI with args
 set -euo pipefail
 
-REPO_URL="https://github.com/MahajanTarun/RDP-Link.git"
-APP_NAME="RDP Link"
+REPO_URL="https://github.com/MahajanTarun/Remote-Setu.git"
+APP_NAME="Remote Setu"
 ROLE="${1:-guest}"
 
 log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
@@ -70,7 +70,7 @@ install_guest_mac() {
   have brew || die "Homebrew missing — install it from https://brew.sh first"
   log "Installing runtime dependencies (freerdp, ffmpeg)…"
   brew install freerdp ffmpeg
-  log "Building RDP Link.app…"
+  log "Building Remote Setu.app…"
   (cd "$ROOT" && ./build-app.sh --no-open)
   log "Installing CLI companion (same app binary — GUI if no args)…"
   $SUDO tee /usr/local/bin/rdplink >/dev/null <<EOF

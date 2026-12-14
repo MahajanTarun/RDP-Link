@@ -3,7 +3,7 @@
 ## One command (both platforms, CLI + GUI from one install)
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/YOURORG/RDP-Link/main/install.sh \
+curl -fsSL https://raw.githubusercontent.com/YOURORG/Remote-Setu/main/install.sh \
      -o /tmp/urdm-install.sh && bash /tmp/urdm-install.sh <role>
 ```
 
@@ -35,7 +35,7 @@ The build:
   Gatekeeper accepts for locally built apps),
 - adds `NSCameraUsageDescription` / `NSMicrophoneUsageDescription` to
   Info.plist and re-signs — this is what makes macOS show proper Camera /
-  Microphone permission prompts attributed to **RDP Link**
+  Microphone permission prompts attributed to **Remote Setu**
   (running from source instead attributes prompts to *Terminal*),
 - generates the icon via `tools/gen_icon.py` if missing.
 

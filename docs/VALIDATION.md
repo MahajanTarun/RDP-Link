@@ -2,7 +2,7 @@
 
 Version 0.2.1. Last validated: 2026-11-07.
 
-Product name: **RDP Link** (binary identifiers such as `office-rdp` stay for
+Product name: **Remote Setu** (binary identifiers such as `office-rdp` stay for
 compatibility). This page records what was actually exercised, not just what
 compiles. The method, tools and full evidence log live in
 [`TESTING.md`](TESTING.md); the visual language is documented in
@@ -109,7 +109,7 @@ generic USB passthrough needs kernel drivers.
 
 All four surfaces use the Ant Design 5 light theme (Tailwind-style spacing,
 white cards on `#F5F5F5`, `#1677FF` primary, 6/8 px radii, Ant Design tags) and
-the RDP Link monitor mark (the supplied logo, cropped for small sizes):
+the Remote Setu monitor mark (the supplied logo, cropped for small sizes):
 
 - desktop launcher (macOS, Linux, Windows),
 - desktop guest viewer,
@@ -240,7 +240,7 @@ macOS viewer against that host: live Ubuntu desktop at `1366×768`.
 macOS host → Linux viewer:
 
 ```
-$ "RDP Link.app/Contents/MacOS/office-rdp" --host --port 18420 --password mactest
+$ "Remote Setu.app/Contents/MacOS/office-rdp" --host --port 18420 --password mactest
 $ rdp-link --viewer http://192.168.1.14:18420 --password mactest
 status: 1512×982 · 6 fps
 ```
@@ -248,7 +248,7 @@ status: 1512×982 · 6 fps
 macOS guest probe (bundled viewer, headless):
 
 ```
-$ "RDP Link.app/Contents/MacOS/RDP Link" --viewer --probe \
+$ "Remote Setu.app/Contents/MacOS/Remote Setu" --viewer --probe \
       http://127.0.0.1:18420 --password mactest
 probe: OK 160989 bytes 1512x982
 ```
@@ -308,9 +308,9 @@ Silent installer check:
 
 ```
 $ wine RDPLink-setup.exe /S
-# C:\Program Files\RDP Link\ contains rdp-link.exe, office-rdp.exe,
+# C:\Program Files\Remote Setu\ contains rdp-link.exe, office-rdp.exe,
 # office-rdp-rendezvous.exe, README.txt, uninstall.exe
-# Start-menu shortcut "RDP Link" launches rdp-link.exe
+# Start-menu shortcut "Remote Setu" launches rdp-link.exe
 ```
 
 ### Browser guest
@@ -323,7 +323,7 @@ overlay hidden after password login
 buttons: Clipboard, Fit, Fullscreen, Disconnect
 ```
 
-Control panel (`/ui`): RDP Link ID, LAN/WAN addresses, password reveal/copy,
+Control panel (`/ui`): Remote Setu ID, LAN/WAN addresses, password reveal/copy,
 sharing tag, connect form — all rendered with the Ant Design palette.
 
 ### Linux packages
@@ -331,7 +331,7 @@ sharing tag, connect form — all rendered with the Ant Design palette.
 ```
 $ dpkg -i rdplink-linux-arm64.deb
 $ office-rdp --version      → office-rdp 0.2.1
-$ rdp-link --version        → RDP Link 0.2.1
+$ rdp-link --version        → Remote Setu 0.2.1
 $ DISPLAY=:99 office-rdp --doctor
 Displays: 1
 Capture: OK
@@ -352,11 +352,11 @@ live macOS host (`--host --test-pattern --port 18200`):
 
 ```
 $ rdp-link --help                 → full usage, tkinter not imported
-$ rdp-link --version              → RDP Link 0.2.1
+$ rdp-link --version              → Remote Setu 0.2.1
 $ rdp-link --id                   → 033 976 933
 $ rdp-link --status --json        → peerId, alias, identity path, agent version
 $ rdp-link --status 127.0.0.1:18200 --password testpw
-  RDP Link ID : 033 976 933
+  Remote Setu ID : 033 976 933
   Alias       : taruns-macbook-pro
   LAN         : 192.168.1.14:18200
   WAN         : 203.0.113.10:18200
@@ -386,19 +386,37 @@ CLI installation on macOS and Windows:
 $ rdp-link --install-cli
 installed: /tmp/rdplink-cli/rdp-link
 $ /tmp/rdplink-cli/rdp-link --version
-RDP Link 0.2.1
+Remote Setu 0.2.1
 
 # Windows: the NSIS installer manages the system PATH
 $ wine RDPLink-setup.exe /S
 $ wine reg query "HKLM\...\Environment" /v Path
-  ...;C:\Program Files\RDP Link
-$ wine "C:\Program Files\RDP Link\uninstall.exe" /S
+  ...;C:\Program Files\Remote Setu
+$ wine "C:\Program Files\Remote Setu\uninstall.exe" /S
   ... (the install directory is removed again)
 ```
 
 On macOS the `.pkg` postinstall writes `/usr/local/bin/rdp-link`,
 `office-rdp` and `office-rdp-rendezvous`; the `.dmg` exposes
-`RDP Link.app/Contents/MacOS/rdp-link` and `--install-cli` links it.
+`Remote Setu.app/Contents/MacOS/rdp-link` and `--install-cli` links it.
+
+## Version 0.3.0 between real devices
+
+Checked on one Wi-Fi network on 14 December 2026: a Mac (Apple silicon), an
+Ubuntu 24.04 computer (x86-64) and a Galaxy S23 FE (Android 16). The Mac shared a
+test pattern, the Ubuntu computer a virtual 1920×1080 screen, the phone its real
+screen. Each run covered the redirect to `https`, a wrong password, the live
+picture, a page reload and disconnecting.
+
+| Shared device | Viewed with |
+| --- | --- |
+| Phone | Desktop client on macOS and Ubuntu; Chromium and WebKit on macOS; Chrome 151 and Firefox 161 on Ubuntu |
+| Mac | Android app; Chrome on the phone; Chromium and WebKit on macOS; desktop client, Chrome and Firefox on Ubuntu |
+| Ubuntu | Desktop client, Chromium and WebKit on macOS, through an SSH tunnel because the computer's `ufw` did not allow port 8088; Firefox on the same computer |
+
+Typing (including `₹`), clicks, the clipboard and a 5 MB file with a Hindi name
+were checked against Ubuntu. The Go tests pass there too. Not covered: the Safari
+app itself, real Windows, and a network cable between two computers.
 
 ## Artifacts
 

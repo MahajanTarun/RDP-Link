@@ -4,7 +4,7 @@
   <rect width="1280" height="64" fill="#FFFFFF"/>
   <line x1="0" y1="64" x2="1280" y2="64" stroke="#F0F0F0"/>
   <rect x="24" y="17" width="30" height="30" rx="7" fill="#1677FF"/>
-  <text x="62" y="38" font-size="18" font-weight="600" fill="#1F1F1F">RDP <tspan fill="#1677FF">Link</tspan></text>
+  <text x="62" y="38" font-size="18" font-weight="600" fill="#1F1F1F">Remote <tspan fill="#1677FF">Setu</tspan></text>
   <rect x="1080" y="21" width="90" height="22" rx="4" fill="#F6FFED" stroke="#B7EB8F"/>
   <text x="1125" y="36" font-size="12" fill="#389E0D" text-anchor="middle">Sharing</text>
   <rect x="1180" y="16" width="80" height="32" rx="6" fill="#FFFFFF" stroke="#D9D9D9"/>
@@ -24,7 +24,7 @@
   <!-- Share card -->
   <rect x="24" y="128" width="580" height="560" rx="8" fill="#FFFFFF" stroke="#F0F0F0"/>
   <text x="48" y="160" font-size="16" font-weight="600" fill="#1F1F1F">This device</text>
-  <text x="48" y="192" font-size="13" fill="#595959">RDP Link ID</text>
+  <text x="48" y="192" font-size="13" fill="#595959">Remote Setu ID</text>
   <rect x="48" y="200" width="420" height="36" rx="6" fill="#FAFAFA" stroke="#F0F0F0"/>
   <text x="60" y="224" font-size="22" font-weight="600" font-family="monospace" fill="#1F1F1F">123 456 789</text>
   <rect x="476" y="204" width="60" height="28" rx="6" fill="#FFFFFF" stroke="#D9D9D9"/>
@@ -48,11 +48,11 @@
   <text x="454" y="405" font-size="12" fill="#1F1F1F" text-anchor="middle">Copy</text>
   <rect x="48" y="440" width="140" height="32" rx="6" fill="#FFFFFF" stroke="#FFCCC7"/>
   <text x="118" y="461" font-size="13" fill="#CF1322" text-anchor="middle">Stop sharing</text>
-  <text x="48" y="496" font-size="12" fill="#595959">Guests connect with the RDP Link ID or LAN address. Every request needs this password.</text>
+  <text x="48" y="496" font-size="12" fill="#595959">Guests connect with the Remote Setu ID or LAN address. Every request needs this password.</text>
   <!-- Connect card -->
   <rect x="628" y="128" width="628" height="360" rx="8" fill="#FFFFFF" stroke="#F0F0F0"/>
   <text x="652" y="160" font-size="16" font-weight="600" fill="#1F1F1F">Connect to a device</text>
-  <text x="652" y="192" font-size="13" fill="#595959">Address, or 9-digit RDP Link ID</text>
+  <text x="652" y="192" font-size="13" fill="#595959">Address, or 9-digit Remote Setu ID</text>
   <rect x="652" y="200" width="580" height="32" rx="6" fill="#FFFFFF" stroke="#D9D9D9"/>
   <text x="664" y="221" font-size="13" fill="#8C8C8C">192.168.1.20:8088 or 123 456 789</text>
   <text x="652" y="252" font-size="13" fill="#595959">Password</text>

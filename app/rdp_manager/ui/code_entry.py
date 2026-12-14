@@ -1,6 +1,7 @@
 """Access-password entry: one box per character, no dashes to type."""
 
 import tkinter as tk
+from tkinter import simpledialog
 
 ALPHABET = frozenset("ABCDEFGHJKMNPQRSTUVWXYZ23456789")
 LENGTH = 12
@@ -116,7 +117,7 @@ class CodeEntry(tk.Frame):
         return "break"
 
 
-def ask(parent, title="RDP Link", message="Access password on the other device:"):
+def ask(parent, title="Remote Setu", message="Access password on the other device:"):
     """Ask for an access password; returns None when cancelled."""
     win = tk.Toplevel(parent, bg="#ffffff", padx=20, pady=16)
     win.title(title)
@@ -147,3 +148,17 @@ def ask(parent, title="RDP Link", message="Access password on the other device:"
     entry.focus_first()
     parent.wait_window(win)
     return result[0] if result else None
+
+
+def ask_sign_in_code(parent, again=False):
+    """Ask for the six digits of an authenticator app; None when cancelled."""
+    message = ("That code did not work. Wait for the next one and try again:"
+               if again else "Six-digit code from your authenticator app:")
+    while True:
+        value = simpledialog.askstring("Remote Setu", message, parent=parent)
+        if value is None:
+            return None
+        digits = "".join(value.split())
+        if len(digits) == 6 and digits.isdigit():
+            return digits
+        message = "The code has six digits:"

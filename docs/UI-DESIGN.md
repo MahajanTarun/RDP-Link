@@ -1,6 +1,6 @@
 # UI design system
 
-RDP Link uses an **Ant Design 5 light theme** with Tailwind-style spacing
+Remote Setu uses an **Ant Design 5 light theme** with Tailwind-style spacing
 and surface conventions across four surfaces:
 
 1. the Python/Tk desktop launcher,
@@ -55,7 +55,7 @@ for small sizes:
 | `mipmap-*/ic_launcher*.png` | 48–192 | Android launcher |
 | `core/host/logo.png` | 128 | `/logo.png` for the browser brand |
 
-The header wordmark is two-tone: "RDP" in `text`, "Link" in `primary`. On
+The header wordmark is two-tone: "Remote" in `text`, "Setu" in `primary`. On
 narrow browser viewports the wordmark hides and the mark remains.
 
 ---

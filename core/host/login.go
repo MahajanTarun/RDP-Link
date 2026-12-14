@@ -105,15 +105,33 @@ func (a *Agent) takeChallenge(nonce string) bool {
 	return time.Now().Before(expiry)
 }
 
-// validProof checks a challenge answer in constant time.
-func (a *Agent) validProof(nonce, proof string) bool {
+// proofKey checks a challenge answer in constant time. It returns the form of
+// the password the guest used, or "" when the answer is wrong.
+func (a *Agent) proofKey(nonce, proof string) string {
 	if nonce == "" || proof == "" || !a.takeChallenge(nonce) {
-		return false
+		return ""
 	}
-	want := loginProof(a.Password, nonce)
-	typed := loginProof(canonicalPassword(a.Password), nonce)
-	return subtle.ConstantTimeCompare([]byte(proof), []byte(want))|
-		subtle.ConstantTimeCompare([]byte(proof), []byte(typed)) == 1
+	typed := canonicalPassword(a.Password)
+	want := subtle.ConstantTimeCompare([]byte(proof), []byte(loginProof(a.Password, nonce)))
+	alt := subtle.ConstantTimeCompare([]byte(proof), []byte(loginProof(typed, nonce)))
+	switch {
+	case want == 1:
+		return a.Password
+	case alt == 1:
+		return typed
+	}
+	return ""
+}
+
+// hostProof lets a guest check who answered. Only the host knows the password,
+// and the proof names the certificate it really uses, so a machine in between
+// with another certificate is found out although both are self-signed.
+func (a *Agent) hostProof(key, nonce string) string {
+	link := a.tlsPin
+	if link == "" {
+		link = "plain"
+	}
+	return loginProof(key, "rdplink-host|"+nonce+"|"+link)
 }
 
 // handleChallenge serves GET /session/challenge.
@@ -169,7 +187,7 @@ func (a *Agent) handleLogout(w http.ResponseWriter, r *http.Request) {
 	}
 	// #nosec G124 -- this cookie only clears the session; Secure follows the transport.
 	http.SetCookie(w, &http.Cookie{
-		Name:     sessionCookie,
+		Name:     cookieName(r),
 		Value:    "",
 		Path:     "/",
 		HttpOnly: true,

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Create a self-signed code-signing certificate, "RDP Link Dev", in the login
+# Create a self-signed code-signing certificate, "Remote Setu Dev", in the login
 # keychain. Run once per Mac. Local builds signed with it keep one identity
 # across rebuilds, so macOS privacy grants survive.
 #
@@ -7,7 +7,7 @@
 # (set CODESIGN_IDENTITY); a self-signed app does not pass Gatekeeper on
 # other Macs.
 set -euo pipefail
-NAME="${RDPLINK_DEV_IDENTITY:-RDP Link Dev}"
+NAME="${RDPLINK_DEV_IDENTITY:-Remote Setu Dev}"
 KEYCHAIN="${KEYCHAIN:-$HOME/Library/Keychains/login.keychain-db}"
 OPENSSL=/usr/bin/openssl        # system LibreSSL: its PKCS#12 output imports cleanly
 

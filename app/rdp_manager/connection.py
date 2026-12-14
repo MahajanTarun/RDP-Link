@@ -72,7 +72,9 @@ def apply_scroll_direction(profile):
     return apply_for_connect(profile)
 
 
-SHARE_DIR_NAME = "RDP Link Shared"
+SHARE_DIR_NAME = "Remote Setu Shared"
+# The folder of installs from before the app was renamed. Still used if present.
+OLD_SHARE_DIR_NAME = "RDP Link Shared"
 
 
 def share_dir(profile, home=None):
@@ -88,7 +90,8 @@ def share_dir(profile, home=None):
         if custom == "~" or custom.startswith("~/"):
             custom = home + custom[1:]
         return custom
-    return os.path.join(home, SHARE_DIR_NAME)
+    old = os.path.join(home, OLD_SHARE_DIR_NAME)
+    return old if os.path.isdir(old) else os.path.join(home, SHARE_DIR_NAME)
 
 
 def build_args(profile, stdin_pass=False, home=None, kbd_layout=None,

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Build a double-click .pkg that installs RDP Link and runs the postinstall
+# Build a double-click .pkg that installs Remote Setu and runs the postinstall
 # automation (firewall + login service). Privacy permissions are handled by the
 # in-app Setup assistant, because macOS forbids pre-granting them.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DIST="$ROOT/dist/macos"
-APP="$DIST/RDP Link.app"
+APP="$DIST/Remote Setu.app"
 PKG="$DIST/RDPLink-installer.pkg"
 STAGE="${PKG_STAGE:-$HOME/.cache/rdplink-pkg}"
 
@@ -25,7 +25,7 @@ pkgbuild --analyze --root "$STAGE" "$COMPONENTS" >/dev/null
   || /usr/libexec/PlistBuddy -c "Add :0:BundleIsRelocatable bool false" "$COMPONENTS"
 
 VERSION="$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" \
-  "$APP/Contents/Info.plist" 2>/dev/null || echo 0.2.2)"
+  "$APP/Contents/Info.plist" 2>/dev/null || echo 0.3.0)"
 
 pkgbuild --root "$STAGE" \
   --component-plist "$COMPONENTS" \

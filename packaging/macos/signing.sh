@@ -2,14 +2,14 @@
 # Source this file; it works in bash and zsh.
 #
 # Order: $CODESIGN_IDENTITY (Developer ID, for releases), then a local
-# "RDP Link Dev" certificate (packaging/macos/make-dev-cert.sh), then ad-hoc.
+# "Remote Setu Dev" certificate (packaging/macos/make-dev-cert.sh), then ad-hoc.
 #
 # Why it matters: macOS stores each privacy grant (camera, microphone, screen
 # recording, accessibility) together with the app's signing requirement. An
 # ad-hoc signature has no stable requirement, only the hash of that one build,
 # so every rebuild looks like a different app and the grants stop matching.
 
-RDPLINK_DEV_IDENTITY="${RDPLINK_DEV_IDENTITY:-RDP Link Dev}"
+RDPLINK_DEV_IDENTITY="${RDPLINK_DEV_IDENTITY:-Remote Setu Dev}"
 
 rdplink_sign_identity() {
   if [ -n "${CODESIGN_IDENTITY:-}" ]; then

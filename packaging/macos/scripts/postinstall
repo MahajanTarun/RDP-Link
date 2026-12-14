@@ -1,13 +1,18 @@
 #!/bin/bash
-# RDP Link installer: allow the host through the Application Firewall, install
+# Remote Setu installer: allow the host through the Application Firewall, install
 # the login service for the console user and publish the terminal commands.
 # Privacy permissions still require the user's one-time approval (macOS rule);
 # the Setup assistant guides that after launch.
 set -e
 
-APP="/Applications/RDP Link.app"
+APP="/Applications/Remote Setu.app"
 AGENT="$APP/Contents/MacOS/office-rdp"
 CLI_DIR="/usr/local/bin"
+
+# The same app under its earlier name. Two copies would share one identity.
+if [ -x "$AGENT" ]; then
+  rm -rf "/Applications/RDP Link.app"
+fi
 
 if [ -x "$AGENT" ]; then
   /usr/libexec/ApplicationFirewall/socketfilterfw --add "$AGENT" >/dev/null 2>&1 || true

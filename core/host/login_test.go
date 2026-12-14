@@ -150,11 +150,14 @@ func TestHostServesHTTPSWithSelfSignedCert(t *testing.T) {
 	if resp.StatusCode != http.StatusOK || resp.TLS == nil {
 		t.Fatalf("https status %d tls=%v", resp.StatusCode, resp.TLS != nil)
 	}
-	// Plain HTTP must not be answered on the TLS port.
-	if plain, err := http.Get("http://127.0.0.1:18123/info"); err == nil {
-		plain.Body.Close()
-		if plain.StatusCode == http.StatusOK || plain.StatusCode == http.StatusUnauthorized {
-			t.Fatalf("plain HTTP reached the API: %d", plain.StatusCode)
-		}
+	// Programs on this machine may use plain HTTP on the same port. Other
+	// machines may not; see TestPlainRequestFromAnotherMachineIsTurnedAway.
+	plain, err := http.Get("http://127.0.0.1:18123/info")
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain.Body.Close()
+	if plain.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("plain HTTP without a password: %d", plain.StatusCode)
 	}
 }

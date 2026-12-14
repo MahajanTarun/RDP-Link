@@ -1,6 +1,6 @@
 # Testing, validation and evaluation
 
-This document explains **how** RDP Link is tested, which devices and tools
+This document explains **how** Remote Setu is tested, which devices and tools
 were used, and what evidence each claim in [`VALIDATION.md`](VALIDATION.md)
 rests on. It is written so the whole pass can be repeated by someone else.
 
@@ -156,7 +156,7 @@ disappear after the password is accepted. On narrow (phone) viewports the
 header wraps to two rows instead of truncating the status.
 
 The control panel is `http://HOST:8099/ui`; it prompts for the password and
-must then show the RDP Link ID, LAN/WAN addresses, a green “Sharing” tag and
+must then show the Remote Setu ID, LAN/WAN addresses, a green “Sharing” tag and
 working copy buttons.
 
 A `#pw=` fragment is still accepted for scripted runs. It never reaches the
@@ -429,7 +429,7 @@ relay client with the agent gone   the reconnect loop returns
 - Android: same palette, rounded 6–8 dp cards/inputs/buttons, tag-coloured
   status, logo in the header and launcher.
 - Windows launcher under Wine: same layout and palette.
-- Brand: the monitor/chevron mark and the two-tone "RDP Link" wordmark appear
+- Brand: the monitor/chevron mark and the two-tone "Remote Setu" wordmark appear
   in the launcher, both viewers, the browser pages and the Android header;
   the same mark is the macOS, Windows and Android application icon.
 

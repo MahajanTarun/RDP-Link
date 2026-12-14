@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Build "RDP Link.app" from source (macOS).
+# Build "Remote Setu.app" from source (macOS).
 # No Xcode required — PyInstaller ad-hoc signs the bundle.
 #
 #   ./build-app.sh             build + install to ~/Applications + launch
@@ -30,14 +30,14 @@ EOF
 
 echo "==> Building app bundle with PyInstaller"
 rm -rf build dist
-"$PY" -m PyInstaller --noconfirm --clean "RDP Link.spec"
+"$PY" -m PyInstaller --noconfirm --clean "Remote Setu.spec"
 
-APP="dist/RDP Link.app"
-if [[ ! -x "$APP/Contents/MacOS/RDP Link" ]]; then
+APP="dist/Remote Setu.app"
+if [[ ! -x "$APP/Contents/MacOS/Remote Setu" ]]; then
   echo "error: PyInstaller did not produce $APP" >&2
   exit 1
 fi
-chmod +x "$APP/Contents/MacOS/RDP Link"
+chmod +x "$APP/Contents/MacOS/Remote Setu"
 
 # PyInstaller signs ad-hoc, which gives every build a new identity: macOS
 # then stops honouring camera/microphone/screen grants made to the previous
@@ -56,9 +56,9 @@ echo "Built: $ROOT/$APP"
 # --no-open only skips launching. CI sets RDPLINK_NO_INSTALL=1 to skip the copy.
 if [[ "${RDPLINK_NO_INSTALL:-0}" != "1" ]]; then
   mkdir -p "$HOME/Applications"
-  rm -rf "$HOME/Applications/RDP Link.app"
+  rm -rf "$HOME/Applications/Remote Setu.app"
   cp -R "$APP" "$HOME/Applications/"
   if [[ "$NO_OPEN" == "0" ]]; then
-    open "$HOME/Applications/RDP Link.app"
+    open "$HOME/Applications/Remote Setu.app"
   fi
 fi

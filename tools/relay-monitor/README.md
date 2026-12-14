@@ -2,7 +2,7 @@
 
 A ~12 MB Python 3 web dashboard that shows CPU, memory, disk, network,
 processes, systemd service status, and relay health for the machine that runs
-the RDP Link rendezvous/relay — or any small VPS.
+the Remote Setu rendezvous/relay — or any small VPS.
 
 ## Deploy
 

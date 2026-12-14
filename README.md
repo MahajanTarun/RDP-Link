@@ -1,12 +1,12 @@
 <p align="center">
-  <img src="app/assets/logo-mark-512.png" alt="RDP Link logo" width="132" />
+  <img src="app/assets/logo-mark-512.png" alt="Remote Setu logo" width="132" />
 </p>
 
-<h1 align="center">RDP Link</h1>
+<h1 align="center">Remote Setu</h1>
 
 <p align="center">
   <strong>Self-hosted, cross-platform remote desktop for macOS, Linux, Windows and Android.</strong><br/>
-  Share a screen, control another machine, move files and forward devices — over your LAN or your own relay.
+  Share a screen, control another machine, move files and forward devices — over Wi-Fi, a network cable or your own relay.
 </p>
 
 <p align="center">
@@ -15,14 +15,14 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-22c55e.svg" /></a>
-  <img alt="Version 0.2.2" src="https://img.shields.io/badge/version-0.2.2-1677ff.svg" />
+  <img alt="Version 0.3.0" src="https://img.shields.io/badge/version-0.3.0-1677ff.svg" />
   <img alt="Platforms" src="https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows%20%7C%20Android-111827.svg" />
   <img alt="Go 1.26" src="https://img.shields.io/badge/Go-1.26-00ADD8.svg" />
-  <img alt="Tests" src="https://img.shields.io/badge/tests-243%20passing-brightgreen.svg" />
+  <img alt="Tests" src="https://img.shields.io/badge/tests-278%20passing-brightgreen.svg" />
 </p>
 
 <p align="center">
-  <a href="https://mahajantarun.github.io/RDP-Link/">Website</a> ·
+  <a href="https://mahajantarun.github.io/Remote-Setu/">Website</a> ·
   <a href="#downloads-v022">Download</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#how-it-works">How it works</a> ·
@@ -33,7 +33,11 @@
 
 ---
 
-RDP Link connects two devices directly, or through a rendezvous/relay server you
+> Remote Setu was called **RDP Link** until version 0.2.2. The name and web address
+> changed. Your settings, saved devices, the `rdp-link` command and the package file
+> names did not.
+
+Remote Setu connects two devices directly, or through a rendezvous/relay server you
 run yourself. A host agent captures the screen and serves it as JPEG frames over
 HTTP; guests render those frames, send input events back, and optionally use
 clipboard, file transfer, audio, camera, serial and TCP port forwarding.
@@ -43,7 +47,7 @@ or a small desktop app on the guest, and no cloud account. It is **not** a
 Microsoft RDP server and does not implement the RDP wire protocol — the name
 refers to the product, not to Microsoft's protocol.
 
-> **Project status — 0.2.2.** LAN and relay flows are implemented and validated
+> **Project status — 0.3.0.** LAN and relay flows are implemented and validated
 > end to end. The remaining gaps are external: Apple Developer ID
 > notarization, Windows Authenticode, real-hardware Windows capture, macOS
 > camera/USB kernel extensions and store publishing. See
@@ -52,13 +56,13 @@ refers to the product, not to Microsoft's protocol.
 ## See it in action
 
 Six short stories with a voiceover, about half a minute each.
-[Watch them on the project page](https://mahajantarun.github.io/RDP-Link/#demo). The app is real; the shop, factory and
+[Watch them on the project page](https://mahajantarun.github.io/Remote-Setu/#demo). The app is real; the shop, factory and
 office screens are samples made for the demo.
 
 | | | |
 | --- | --- | --- |
-| <a href="https://mahajantarun.github.io/RDP-Link/#demo"><img src="landing_page/assets/media/story-kvm.webp" alt="One desk, many computers: open the narrated video" width="260" /></a><br>**One desk, many computers** | <a href="https://mahajantarun.github.io/RDP-Link/#demo"><img src="landing_page/assets/media/story-it.webp" alt="IT support: open the narrated video" width="260" /></a><br>**IT support** | <a href="https://mahajantarun.github.io/RDP-Link/#demo"><img src="landing_page/assets/media/story-shop.webp" alt="Shop menu board: open the narrated video" width="260" /></a><br>**Shop menu board** |
-| <a href="https://mahajantarun.github.io/RDP-Link/#demo"><img src="landing_page/assets/media/story-factory.webp" alt="Factory line: open the narrated video" width="260" /></a><br>**Factory line** | <a href="https://mahajantarun.github.io/RDP-Link/#demo"><img src="landing_page/assets/media/story-school.webp" alt="Classroom: open the narrated video" width="260" /></a><br>**Classroom** | <a href="https://mahajantarun.github.io/RDP-Link/#demo"><img src="landing_page/assets/media/story-phone.webp" alt="From a phone: open the narrated video" width="260" /></a><br>**From a phone** |
+| <a href="https://mahajantarun.github.io/Remote-Setu/#demo"><img src="landing_page/assets/media/story-kvm.webp" alt="One desk, many computers: open the narrated video" width="260" /></a><br>**One desk, many computers** | <a href="https://mahajantarun.github.io/Remote-Setu/#demo"><img src="landing_page/assets/media/story-it.webp" alt="IT support: open the narrated video" width="260" /></a><br>**IT support** | <a href="https://mahajantarun.github.io/Remote-Setu/#demo"><img src="landing_page/assets/media/story-shop.webp" alt="Shop menu board: open the narrated video" width="260" /></a><br>**Shop menu board** |
+| <a href="https://mahajantarun.github.io/Remote-Setu/#demo"><img src="landing_page/assets/media/story-factory.webp" alt="Factory line: open the narrated video" width="260" /></a><br>**Factory line** | <a href="https://mahajantarun.github.io/Remote-Setu/#demo"><img src="landing_page/assets/media/story-school.webp" alt="Classroom: open the narrated video" width="260" /></a><br>**Classroom** | <a href="https://mahajantarun.github.io/Remote-Setu/#demo"><img src="landing_page/assets/media/story-phone.webp" alt="From a phone: open the narrated video" width="260" /></a><br>**From a phone** |
 
 **Switch between computers.** Each one is a browser tab.
 
@@ -74,7 +78,7 @@ office screens are samples made for the demo.
 
 **Desktop app.**
 
-<img src="landing_page/assets/media/app.webp" alt="RDP Link desktop app, Share tab" width="520" />
+<img src="landing_page/assets/media/app.webp" alt="Remote Setu desktop app, Share tab" width="520" />
 
 ## Why it exists
 
@@ -83,11 +87,11 @@ meant buying a box and living with the wiring. KVM software was neater, but
 mixing systems, working outside the local network, updates and failures got in
 the way, and many of the good ones charged a subscription or a one-time fee.
 
-RDP Link is the answer I wanted: one browser, one keyboard and one mouse for
+Remote Setu is the answer I wanted: one browser, one keyboard and one mouse for
 Windows, Mac, Linux and Android, on your network or through your own relay, free
 for everyone.
 
-| | KVM switch box | RDP Link |
+| | KVM switch box | Remote Setu |
 | --- | --- | --- |
 | Cables | Screen, keyboard and mouse cables to every machine | The network you already have |
 | Distance | Same desk or room, unless you buy a KVM over IP | Same network, or over the internet through your own relay |
@@ -112,11 +116,11 @@ for everyone.
 
 ## About the project
 
-RDP Link is a personal side project by
+Remote Setu is a personal side project by
 [Tarun Mahajan](https://github.com/MahajanTarun). It is free and open source
 under the MIT License, so you can fork, audit, self-host and redistribute it
 under the terms in [`LICENSE`](LICENSE). For help, bugs and ideas, open an
-[issue](https://github.com/MahajanTarun/RDP-Link/issues).
+[issue](https://github.com/MahajanTarun/Remote-Setu/issues).
 
 ## Table of contents
 
@@ -153,7 +157,7 @@ from GitHub — download, install, connect.
 
 | Operating system | Package | How to install |
 | --- | --- | --- |
-| **macOS** (Apple silicon) | [`RDPLink-macos.dmg`](releases/RDPLink-macos.dmg) · 47 MB | Open the DMG, drag **RDP Link** into **Applications**. |
+| **macOS** (Apple silicon) | [`RDPLink-macos.dmg`](releases/RDPLink-macos.dmg) · 47 MB | Open the DMG, drag **Remote Setu** into **Applications**. |
 | **macOS** (installer) | [`RDPLink-installer.pkg`](releases/RDPLink-installer.pkg) · 42 MB | Double-click; the postinstall adds the firewall rule and login service. |
 | **Windows** 10/11 (x86-64) | [`RDPLink-setup.exe`](releases/RDPLink-setup.exe) · 22 MB | Run the installer. It ships the launcher, host agent and rendezvous server. |
 | **Linux** (arm64) | [`rdplink-linux-arm64.deb`](releases/rdplink-linux-arm64.deb) · 23 MB | `sudo dpkg -i rdplink-linux-arm64.deb` |
@@ -164,7 +168,7 @@ from GitHub — download, install, connect.
 
 > **Upgrading from 0.2.1 or older.** On Android the app has a new ID and signing
 > key, so it installs beside the old one. Uninstall the old app first; you get a
-> new RDP Link ID and password. On macOS, allow Screen Recording and
+> new Remote Setu ID and password. On macOS, allow Screen Recording and
 > Accessibility again, and re-enter any saved connection passwords.
 
 Every desktop package includes the **headless `rdp-link` CLI** and the
@@ -172,7 +176,7 @@ Every desktop package includes the **headless `rdp-link` CLI** and the
 send input entirely from a terminal, with no GUI or X server. On macOS the
 `.pkg` installs `/usr/local/bin/rdp-link`, the `.dmg` app exposes
 `Contents/MacOS/rdp-link` (`--install-cli` links it), and the Windows installer
-adds `C:\Program Files\RDP Link` to `PATH`. See
+adds `C:\Program Files\Remote Setu` to `PATH`. See
 [Headless CLI](#headless-cli-no-gui). The same flags work on macOS and Windows.
 
 ### Verify your download
@@ -211,9 +215,9 @@ b59f5011517e124afb3528153b0e8f77801925abb63ece4a83bdc407d7789eba  rdplink-linux-
 | macOS | Self-signed | `codesign --verify --strict` passes on the `.app`; DMG checksum verifies. Developer ID signing and notarization need an Apple account. |
 | Windows | Not signed | Authenticode requires a Windows code-signing certificate; the CI pipeline signs automatically when `WINDOWS_CERT_BASE64` is configured. |
 | Linux | Not signed | `.deb` packages are built reproducibly by `packaging/build-linux-deb.sh`; distro repository signing is out of scope. |
-| Android | Release-signed | `CN=Tarun Mahajan, O=RDP Link, C=IN`, SHA-256 `dfd037cf23a62817febac678353083716b968383395ad43695fdc62035ca216d`. |
+| Android | Release-signed | `CN=Tarun Mahajan, O=Remote Setu, C=IN`, SHA-256 `dfd037cf23a62817febac678353083716b968383395ad43695fdc62035ca216d`. |
 
-RDP Link itself has **no telemetry, no analytics and no cloud account**. It only
+Remote Setu itself has **no telemetry, no analytics and no cloud account**. It only
 talks to the rendezvous server you configure (if any). See
 [`docs/PRIVACY.md`](docs/PRIVACY.md).
 
@@ -221,11 +225,12 @@ talks to the rendezvous server you configure (if any). See
 
 | Area | What you get |
 | --- | --- |
-| **Screen sharing** | Adaptive JPEG frames with `ETag`/`304`, PNG fallback, multi-display selection, synthetic test pattern for CI/headless hosts. |
+| **Screen sharing** | Sends only the parts of the screen that changed, as JPEG tiles, and scrolled areas as moves; `ETag`/`304`, PNG fallback, multi-display selection, synthetic test pattern for CI/headless hosts. |
 | **Input** | Mouse move, click, press/hold drag, right click, vertical/horizontal wheel, full keyboard with modifiers, touch gestures on Android. |
 | **Display** | Fit, fill, 1:1 and 50–150 % scaling; portrait and landscape; scrollable canvas above native size. |
-| **Identity** | Ed25519 device key, stable 9-digit RDP Link ID (`SHA-256(pubkey)`), human-friendly alias, signed rendezvous registration. |
-| **LAN discovery** | mDNS (`_office-rdp._tcp`) plus direct `host:port`. |
+| **Identity** | Ed25519 device key, stable 9-digit Remote Setu ID (`SHA-256(pubkey)`), human-friendly alias, signed rendezvous registration. |
+| **Saved devices** | Set up once under a name, then connect with one click. The device is found again when its address changes. See [Saved devices](#saved-devices). |
+| **Local network** | Wi-Fi, Ethernet, or a cable straight between two computers. mDNS (`_office-rdp._tcp`) on every connection, plus direct `host:port`. |
 | **WAN** | Self-hosted rendezvous + reverse WebSocket relay; guests connect to `https://relay/t/<id>/`. |
 | **Clipboard** | Two-way text clipboard, with a Devices-drawer "send to host" and paste forwarding. |
 | **Files** | Browse, upload and download with size limits, attachment headers and streamed transfers. |
@@ -233,7 +238,7 @@ talks to the rendezvous server you configure (if any). See
 | **Guests** | Desktop viewer (Tk), browser viewer, full-screen Android viewer. |
 | **Hosts** | macOS, Linux (X11), Windows (GDI) and Android (MediaProjection). |
 | **Headless CLI** | `rdp-link --share/--connect/--status/--probe/--save-frame/--clipboard-*` on macOS, Linux and Windows; no tkinter, no X server, works over SSH. |
-| **Security** | Password header or `HttpOnly` session cookie, 2-minute read-only media tokens, brute-force throttling, origin checks, signed relay traffic with nonce replay protection. |
+| **Security** | Encrypted by default on the local network, optional sign-in codes from an authenticator app, password header or `HttpOnly` session cookie, 2-minute read-only media tokens, brute-force throttling, origin checks, signed relay traffic with nonce replay protection. |
 | **Packaging** | DMG/PKG, NSIS installer, `.deb` + tarball, signed APK/AAB, CI for every platform. |
 
 ## How it works
@@ -254,8 +259,8 @@ flowchart LR
 
     R[Rendezvous + relay<br/>self-hosted]
 
-    B -- "HTTP/JPEG + JSON input<br/>(LAN)" --> H
-    T -- "HTTP/JPEG + JSON input<br/>(LAN)" --> H
+    B -- "HTTPS/JPEG + JSON input<br/>(LAN)" --> H
+    T -- "HTTPS/JPEG + JSON input<br/>(LAN)" --> H
     A -- "HTTPS" --> R
     B -- "HTTPS /t/id/" --> R
     T -- "HTTPS /t/id/" --> R
@@ -264,7 +269,7 @@ flowchart LR
     H --> D
 ```
 
-- The host agent (`office-rdp --host`) captures the screen and serves an HTTP
+- The host agent (`office-rdp --host`) captures the screen and serves an HTTPS
   API on port `8088` (configurable).
 - Guests authenticate with the host password (`X-Office-Password`) or exchange
   it once at `POST /session` for an `HttpOnly`, `SameSite=Strict` cookie.
@@ -295,16 +300,16 @@ the environment with:
 ```sh
 office-rdp --doctor          # display, capture backend, port, identity
 office-rdp --displays
-office-rdp --id              # 9-digit RDP Link ID
+office-rdp --id              # 9-digit Remote Setu ID
 ```
 
 ### 2. Connect from a guest
 
 | Guest | Command / action |
 | --- | --- |
-| Desktop app | Launch `rdp-link`, choose **Connect to a device**, enter `host:port` or the 9-digit ID, then the password. |
-| Desktop viewer directly | `cd app && python3 office_viewer.py http://HOST:8088 --password 'PW'` |
-| Browser | Open `http://HOST:8088/` and type the password in the page. |
+| Desktop app | Launch `rdp-link`, choose **Connect to a device**, enter `host:port` or the 9-digit ID, then the password. Give it a name to save it. |
+| Desktop viewer directly | `cd app && python3 office_viewer.py https://HOST:8088 --password 'PW'` |
+| Browser | Open `https://HOST:8088/` and type the password in the page. The browser warns once, because the device makes its own certificate; see [Security model](#security-model). |
 | Android | Enter `host:port` (or the 9-digit ID when a rendezvous is configured) and tap **Connect**. |
 
 Headless alternative (SSH, container, no display):
@@ -314,6 +319,45 @@ rdp-link --share --port 8088                     # host, no GUI
 rdp-link --connect HOST:8088 --password-file FILE --probe
 rdp-link --connect HOST:8088 --save-frame shot.jpg
 ```
+
+### Saved devices
+
+In the desktop app, fill in a name next to **Save as** the first time you
+connect. After that, double-click the name. The password is kept in the macOS
+Keychain or the Linux keyring. Where there is none (Windows, or Linux without
+`secret-tool`) it goes in a private file that is not encrypted, and the app
+says so.
+
+| What changed | What happens |
+| --- | --- |
+| The router gave the device another address | It is found by its Remote Setu ID, and the new address is saved |
+| It moved from Wi-Fi to a cable, or back | All its known addresses and the local search are tried together |
+| You renamed the computer | Nothing to do. The name is not used to find it |
+| It was reinstalled and has a new ID, same address and password | The new ID is saved |
+| Another machine now has the old address | It is passed over, because it does not accept your password |
+| The password was changed | The app asks for the new one once |
+| The address **and** the ID changed | Connect to it once by hand again |
+| It is in another place | Found through your relay, when one is set |
+
+The Android app keeps a list of recent addresses, without names or passwords.
+
+Microsoft RDP connections made with **Add device** are saved by name too, with
+their own sound, microphone, camera and file settings. They open the address in
+the profile, so use the computer's `.local` name on Wi-Fi, or a fixed address
+on a cable. If that name or address changes, edit the profile once.
+
+### Wi-Fi, Ethernet or a direct cable
+
+Any of these works, and you can have more than one at the same time:
+
+- **Wi-Fi or Ethernet** on the same router. One device can be on Wi-Fi and the
+  other on a cable.
+- **A network cable straight between two computers**, with no router. Give each
+  side a fixed address such as `192.168.99.1` and `192.168.99.2`. This usually
+  has the lowest delay.
+
+A device announces itself on every connection it has. Guest Wi-Fi networks
+often block devices from seeing each other; use a relay there.
 
 On a phone, turn it sideways for a larger picture. Pinch to zoom, and drag two
 fingers to look around the zoomed screen. With the whole screen in view, the
@@ -386,25 +430,25 @@ This is **testing only** — the URL is temporary. For production, self-host
 
 ### macOS
 
-1. Open `RDPLink-macos.dmg` and drag **RDP Link** into **Applications**.
+1. Open `RDPLink-macos.dmg` and drag **Remote Setu** into **Applications**.
    (The `.pkg` installs the same app and adds a login service.)
 2. Launch it and grant, when asked:
    - **Screen Recording** — required to capture the screen.
    - **Accessibility** — required to send keyboard and mouse input.
    - **Camera** / **Microphone** — only if you enable those devices.
-3. The agent runs as your user; the app shows the RDP Link ID, LAN/WAN address
+3. The agent runs as your user; the app shows the Remote Setu ID, LAN/WAN address
    and sharing state.
 
 The build is ad-hoc signed. If Gatekeeper blocks the DMG, right-click →
-**Open**, or run `xattr -dr com.apple.quarantine "/Applications/RDP Link.app"`.
+**Open**, or run `xattr -dr com.apple.quarantine "/Applications/Remote Setu.app"`.
 A Developer ID + notarized build removes this step once an Apple account is
 available (see [`docs/MACOS-NOTARIZATION.md`](docs/MACOS-NOTARIZATION.md)).
 
 ### Windows
 
-1. Run `RDPLink-setup.exe`. It installs to `C:\Program Files\RDP Link`, adds a
+1. Run `RDPLink-setup.exe`. It installs to `C:\Program Files\Remote Setu`, adds a
    Start-menu shortcut, an uninstaller and a firewall rule for the agent port.
-2. Launch **RDP Link** and grant screen-capture access if Windows asks.
+2. Launch **Remote Setu** and grant screen-capture access if Windows asks.
 3. The Go agent uses GDI capture and `robotgo` input; no Python is required on
    the target machine.
 
@@ -439,8 +483,8 @@ tar xzf rdplink-linux.tar.gz
 
 1. Sideload `RDPLink-android-release.apk` (enable installs from your file
    manager).
-2. Open **RDP Link** → **Share this device** → allow the screen-capture prompt.
-3. For remote input, enable the **RDP Link input** accessibility service in
+2. Open **Remote Setu** → **Share this device** → allow the screen-capture prompt.
+3. For remote input, enable the **Remote Setu input** accessibility service in
    Android settings (Settings → Accessibility). Without it, guests can view but
    not control.
 4. The Android host can also open a relay tunnel, so it is reachable over WAN
@@ -461,8 +505,8 @@ work on Linux, macOS and Windows.
 | **Linux `.deb`** | Preinstalled as `/usr/bin/rdp-link` (also `office-rdp` and `office-rdp-rendezvous`). |
 | **Linux tarball** | `./rdp-link --install-cli` writes a wrapper to `/usr/local/bin` or `~/.local/bin`. |
 | **macOS `.pkg`** | The postinstall writes `/usr/local/bin/rdp-link`, `office-rdp` and `office-rdp-rendezvous`. |
-| **macOS `.dmg`** | Run `"/Applications/RDP Link.app/Contents/MacOS/rdp-link" --install-cli`. |
-| **Windows installer** | Adds `C:\Program Files\RDP Link` to the system `PATH`; open a new terminal. |
+| **macOS `.dmg`** | Run `"/Applications/Remote Setu.app/Contents/MacOS/rdp-link" --install-cli`. |
+| **Windows installer** | Adds `C:\Program Files\Remote Setu` to the system `PATH`; open a new terminal. |
 | **Any platform** | `rdp-link --install-cli` / `rdp-link --uninstall-cli` (macOS/Linux wrappers, Windows user `PATH`). |
 
 `--install-cli` is idempotent. On macOS/Linux it prefers `/usr/local/bin` and
@@ -472,17 +516,17 @@ environment change.
 
 ```sh
 # macOS (DMG install, one-time)
-"/Applications/RDP Link.app/Contents/MacOS/rdp-link" --install-cli
+"/Applications/Remote Setu.app/Contents/MacOS/rdp-link" --install-cli
 rdp-link --version
 
 # Windows (PowerShell), for a portable copy or if PATH is not set yet:
-& "C:\Program Files\RDP Link\rdp-link.exe" --install-cli
+& "C:\Program Files\Remote Setu\rdp-link.exe" --install-cli
 rdp-link --version
 ```
 
 ```sh
 # Who am I?
-rdp-link --id                     # 9-digit RDP Link ID
+rdp-link --id                     # 9-digit Remote Setu ID
 rdp-link --status                 # ID, alias, identity path, agent version
 rdp-link --status --json
 
@@ -589,6 +633,21 @@ Full details, platform notes and browser/Android caveats are in
 
 ## Security model
 
+- **Encrypted by default.** Connections from other devices use HTTPS, on the
+  desktop hosts and on Android. A plain request is sent to the HTTPS address or
+  refused. Programs on the same machine, such as the relay client, may use
+  plain HTTP. `--no-tls` turns this off for a network you trust.
+- **The host proves who it is.** Each device makes its own certificate, so no
+  authority vouches for it. The desktop app and the CLI check it with a proof
+  based on your password, and stop if another machine is in between. The
+  Android viewer remembers the certificate and warns when it changes. A browser
+  can only show its usual warning: compare the fingerprint the host prints, or
+  use a relay with a real certificate.
+- **Sign-in codes (two-factor).** Turn them on under **Settings**, or with
+  `office-rdp --two-factor on`. Guests then need the password and a six-digit
+  code from an authenticator app. Lost the phone? Run
+  `office-rdp --two-factor off` at that computer. Android hosts do not have
+  this yet.
 - **No password in URLs.** The password is sent in `X-Office-Password` or
   exchanged at `POST /session` for an `HttpOnly`, `SameSite=Strict` cookie.
 - **Scoped media tokens.** `POST /media-token` returns a token valid for two
@@ -614,7 +673,7 @@ privately — see [`docs/SECURITY.md`](docs/SECURITY.md#reporting).
 
 ### `rdp-link` (headless launcher)
 
-The RDP Link CLI is documented in [Headless CLI](#headless-cli-no-gui). It
+The Remote Setu CLI is documented in [Headless CLI](#headless-cli-no-gui). It
 covers identity/status, headless sharing, connect/probe/screenshot, clipboard,
 input and the legacy FreeRDP profiles. It does not import tkinter.
 
@@ -627,7 +686,9 @@ input and the legacy FreeRDP profiles. It does not import tkinter.
 | `--display N` | Display index to capture (default `0`). |
 | `--password`, `--password-file` | Pin the access password; the file keeps it out of the process list. |
 | `--read-only` | View-only: input, clipboard writes, uploads, device control and quit are all rejected. |
-| `--tls` | Serve HTTPS with a self-signed certificate (created once, fingerprint printed at start). |
+| `--no-tls` | Also accept unencrypted connections. HTTPS with a certificate of its own is the default; its fingerprint is printed at start. |
+| `--two-factor on\|off\|status` | Ask guests for a code from an authenticator app. |
+| `--find ID\|all` | Find devices on the local network, as JSON. |
 | `--tls-cert`, `--tls-key` | Serve HTTPS with your own certificate. |
 | `--allow-audio`, `--allow-camera` | Let guests listen to this machine / watch its camera (off by default). |
 | `--rendezvous URL` | Register with a rendezvous/relay server. |
@@ -659,8 +720,8 @@ Run `office-rdp --help` / `office-rdp-rendezvous --help` for the full list.
 Node-free tooling plus the platform SDKs listed below.
 
 ```sh
-git clone https://github.com/MahajanTarun/RDP-Link.git
-cd RDP-Link
+git clone https://github.com/MahajanTarun/Remote-Setu.git
+cd Remote-Setu
 
 # Go core and binaries
 go build ./...
@@ -713,7 +774,7 @@ Last validated: **2026-11-04**. Evidence, byte counts and per-flow notes live in
 ## Project layout
 
 ```text
-RDP-Link/
+Remote-Setu/
 ├── cmd/office-rdp/        host agent, viewer launcher and CLI
 ├── cmd/rendezvous/        rendezvous/relay server
 ├── core/                  identity, peers, peerauth, capture, input,
@@ -736,11 +797,14 @@ RDP-Link/
 | --- | --- |
 | Browser shows 401 after typing the password | Check caps lock; the password is per host. Use `office-rdp --id` on the host to confirm you reached the right device. |
 | macOS host shows a black frame | Grant **Screen Recording** to the app/terminal, then restart it. |
-| No remote input on macOS | Grant **Accessibility** to **RDP Link** (or the terminal running `office-rdp --host`). |
+| No remote input on macOS | Grant **Accessibility** to **Remote Setu** (or the terminal running `office-rdp --host`). |
 | Windows host cannot capture under Wine | Expected: Wine has no GDI desktop. Use `--test-pattern`, or run on real Windows. |
-| Microphone/camera blocked in the browser | Browsers require HTTPS or `localhost` for `getUserMedia`. Use the TLS relay URL. |
-| `connect: --rendezvous is required` | Pass `--rendezvous https://…` when connecting by 9-digit ID. |
-| Android viewer can't control | Enable the **RDP Link input** accessibility service. |
+| Microphone/camera blocked in the browser | Browsers require HTTPS or `localhost` for `getUserMedia`. Open the `https://` address. |
+| A Linux computer cannot be reached, though it is sharing | Its firewall drops the connection. With `ufw`: `sudo ufw allow 8088/tcp`. The Setup assistant can do this for you. |
+| A Linux computer reaches devices by address but not by ID | `ufw` drops the answers to the search. Allow them from your own network: `sudo ufw allow proto udp from 192.168.1.0/24 port 5353`. |
+| Android stops sharing when the phone locks | Android ends screen sharing at the lock screen. Raise the screen timeout while you share, then start again after unlocking. |
+| `no device with this ID answered` | The device is off, not sharing, or on another network. For another network pass `--rendezvous https://…`. |
+| Android viewer can't control | Enable the **Remote Setu input** accessibility service. |
 | Relay says `signature required` | Clients and server must be rebuilt together when the signing format changes; update both. |
 
 More in [`docs/TROUBLESHOOTING.md`](app/docs/TROUBLESHOOTING.md) and
@@ -749,17 +813,19 @@ More in [`docs/TROUBLESHOOTING.md`](app/docs/TROUBLESHOOTING.md) and
 ## Known limitations
 
 - **Not Microsoft RDP compatible.** It is a purpose-built HTTP/JPEG protocol.
-- **Windows capture** is validated under Wine only; real hardware is pending.
+- **Windows capture** is validated under Wine. An automated test on a real
+  Windows Server desktop is in CI; reports from ordinary PCs are still wanted.
 - **Wayland** requires XWayland; no portal capture backend yet.
 - **Microphone and serial** need a current host and relay for internet use, and
   that path has only been tested automatically.
 - **Camera** is a preview, not a virtual camera in host apps on macOS/Windows
   (Linux has `--virtual-camera`).
 - **USB** is storage-level file sharing, not generic USB passthrough.
-- **LAN encryption is opt-in.** The host speaks plain HTTP unless started
-  with `--tls`. The password itself is never sent (challenge-response login),
-  but frames and input are readable on the wire without TLS.
-- **Android host** has no TLS option; use an HTTPS relay on untrusted networks.
+- **Browsers warn about the certificate** of a device on the local network.
+  The connection is encrypted, but the browser cannot check who made the
+  certificate.
+- **Android host** has no sign-in codes and sends the whole screen each time it
+  changes.
 - **Relay isolation** needs `--tunnel-domain` (wildcard DNS + certificate) or
   `--allowed-peers`; see [`docs/WAN.md`](docs/WAN.md).
 - **Signing**: no Apple Developer ID, no Windows Authenticode, no distro
@@ -769,17 +835,23 @@ More in [`docs/TROUBLESHOOTING.md`](app/docs/TROUBLESHOOTING.md) and
 ## FAQ
 
 **Is this a fork of RDP or FreeRDP?**
-No. RDP Link is a separate product with its own protocol. The desktop launcher
-also contains the legacy v4.5 FreeRDP profile manager, but the RDP Link agent
+No. Remote Setu is a separate product with its own protocol. The desktop launcher
+also contains the legacy v4.5 FreeRDP profile manager, but the Remote Setu agent
 and viewer do not speak the RDP protocol.
+
+**Do I have to set up a connection again when the address changes?**
+No. A saved device is found by its ID or any address it had before. See
+[Saved devices](#saved-devices).
+
+**Wi-Fi or cable?**
+Both. See [Wi-Fi, Ethernet or a direct cable](#wi-fi-ethernet-or-a-direct-cable).
 
 **Do I need a cloud account?**
 No. LAN mode needs nothing. WAN mode needs a rendezvous server you host (or
 someone hosts for you).
 
 **Is my traffic encrypted?**
-Direct LAN traffic is HTTP by default (encrypt it with a TLS-terminating proxy
-or use the relay with TLS). Relay traffic is HTTPS/WSS when the relay has a TLS
+Yes. Direct connections on the local network use HTTPS by default. Relay traffic is HTTPS/WSS when the relay has a TLS
 certificate. Screen frames and input are never sent anywhere except between the
 two peers and the relay you configure.
 
@@ -792,7 +864,7 @@ Yes. Android can host and be a guest; any phone browser can be a guest.
 
 ## Open-source compliance
 
-RDP Link is MIT-licensed and ships only permissively licensed third-party code
+Remote Setu is MIT-licensed and ships only permissively licensed third-party code
 (**MIT, BSD-2-Clause, BSD-3-Clause and Apache-2.0**). No GPL, LGPL or AGPL code
 is linked into the shipped binaries.
 
@@ -808,11 +880,11 @@ texts that must accompany a binary distribution.
   (GPL-2.0-or-later **with Bootloader Exception**).
 - **PyInstaller** is a build tool. Its Bootloader Exception expressly permits
   distributing a frozen application without applying the GPL to that
-  application; RDP Link does not modify PyInstaller.
+  application; Remote Setu does not modify PyInstaller.
 - **Not bundled:** FFmpeg/ffplay, v4l2loopback, usbip, BlackHole/Loopback and
   Tesseract. They are optional, user-installed programs invoked as separate
-  processes, so their licenses do not extend to RDP Link.
-- **Original assets:** the RDP Link name, logo, app icons and UI are owned by
+  processes, so their licenses do not extend to Remote Setu.
+- **Original assets:** the Remote Setu name, logo, app icons and UI are owned by
   Tarun Mahajan No third-party fonts, icon packs or UI framework
   code (including Ant Design) are shipped.
 - **Redistribution:** keep [`LICENSE`](LICENSE) and
@@ -844,7 +916,7 @@ issues.
 
 ## Buy me a coffee
 
-RDP Link is free and stays free. If it saved you some time, you can send any
+Remote Setu is free and stays free. If it saved you some time, you can send any
 amount by UPI. Scan with any UPI app:
 
 <img src="landing_page/assets/upi-qr.png" alt="UPI QR code to pay Tarun Mahajan" width="200" />
@@ -853,16 +925,16 @@ amount by UPI. Scan with any UPI app:
 
 ## License & disclaimer
 
-RDP Link is released under the **MIT License** — free to use, copy, modify,
+Remote Setu is released under the **MIT License** — free to use, copy, modify,
 merge, publish, distribute, sublicense and sell, for personal or commercial
 work, provided the copyright notice and permission notice are retained.
 
-Copyright © 2026 **Tarun Mahajan** and RDP Link contributors.
+Copyright © 2026 **Tarun Mahajan** and Remote Setu contributors.
 
 See [`LICENSE`](LICENSE) for the full text.
 
 ```text
-MIT License — Copyright (c) 2026 Tarun Mahajan and RDP Link contributors
+MIT License — Copyright (c) 2026 Tarun Mahajan and Remote Setu contributors
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
@@ -875,9 +947,9 @@ SOFTWARE.
 
 ### Use at your own risk
 
-RDP Link grants remote control of a computer. You are solely responsible for:
+Remote Setu grants remote control of a computer. You are solely responsible for:
 
-- who you share a password or RDP Link ID with;
+- who you share a password or Remote Setu ID with;
 - the network exposure of the host port and any relay you operate;
 - backing up data before enabling file transfer, port forwarding or device
   redirection;
@@ -890,7 +962,7 @@ software. Run it on networks and devices you own or are authorized to control.
 
 ### Third-party components
 
-RDP Link builds on open-source projects including Go, Pion `mediadevices`,
+Remote Setu builds on open-source projects including Go, Pion `mediadevices`,
 `kbinani/screenshot`, `robotgo`, `gorilla/websocket`, `golang.org/x/mobile`,
 NanoHTTPD, Kotlin, Python/Tk and Pillow. Their licenses apply to those
 components; see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) for the full
@@ -909,7 +981,7 @@ Link monitor mark are original project assets covered by the same MIT license.
 <p align="center">
   <sub>
     © 2026 <a href="https://github.com/MahajanTarun">Tarun Mahajan</a> —
-    RDP Link is an independent project. Microsoft, Windows and Remote Desktop
+    Remote Setu is an independent project. Microsoft, Windows and Remote Desktop
     are trademarks of Microsoft Corporation. Android is a trademark of Google LLC.
     macOS is a trademark of Apple Inc. Ant Design is a trademark of Ant Group.
     This project is not affiliated with or endorsed by any of them.

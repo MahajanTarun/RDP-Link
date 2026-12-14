@@ -189,7 +189,7 @@ do_install() {
   mkdir -p "$HOME/.config/systemd/user"
   cat > "$HOME/.config/systemd/user/$SERVICE.service" <<EOF
 [Unit]
-Description=RDP Link mic receiver (MacMic)
+Description=Remote Setu mic receiver (MacMic)
 
 [Service]
 Type=simple
