@@ -8,6 +8,11 @@ Preview it:
 cd landing_page && python3 -m http.server 8000
 ```
 
+## Publishing
+
+Every change to this folder on `main` is published to
+<https://mahajantarun.github.io/RDP-Link/> by `.github/workflows/pages.yml`.
+
 ## Google Analytics
 
 1. In Google Analytics, create a GA4 property and a Web data stream.
