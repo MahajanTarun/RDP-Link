@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="antd_primary">#1668DC</color>
+    <color name="antd_primary_hover">#3C89E8</color>
+    <color name="antd_primary_active">#1554AD</color>
+    <color name="antd_primary_bg">#111A2C</color>
+    <color name="antd_bg_layout">#000000</color>
+    <color name="antd_bg_container">#141414</color>
+    <color name="antd_bg_elevated">#1F1F1F</color>
+    <color name="antd_text">#E6E6E6</color>
+    <color name="antd_text_secondary">#A6A6A6</color>
+    <color name="antd_text_tertiary">#8C8C8C</color>
+    <color name="antd_border">#424242</color>
+    <color name="antd_border_secondary">#303030</color>
+    <color name="antd_fill">#262626</color>
+    <color name="antd_success">#49AA19</color>
+    <color name="antd_success_text">#6ABE39</color>
+    <color name="antd_success_bg">#162312</color>
+    <color name="antd_success_border">#274916</color>
+    <color name="antd_error">#DC4446</color>
+    <color name="antd_error_text">#E86E6B</color>
+    <color name="antd_error_bg">#2C1618</color>
+    <color name="antd_error_border">#5B2526</color>
+    <color name="antd_warning">#D89614</color>
+    <color name="antd_warning_text">#E8B339</color>
+    <color name="antd_warning_bg">#2B2111</color>
+</resources>

@@ -48,6 +48,9 @@ class HostService : Service() {
         const val PASSWORD_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
         const val VERSION = "0.2.1"
         const val SESSION_COOKIE = "rdplink_sid"
+        // Ignored request bodies up to this size are skipped, larger ones end
+        // the connection.
+        const val MAX_SKIPPED_BODY = 64L * 1024
         const val SESSION_TTL_MS = 12L * 60 * 60 * 1000
         private const val AUTH_WINDOW_MS = 60_000L
         private const val AUTH_MAX_FAILS = 20
@@ -109,8 +112,8 @@ class HostService : Service() {
     }
 
     private var projection: MediaProjection? = null
-    private var virtualDisplay: VirtualDisplay? = null
-    private var imageReader: ImageReader? = null
+    @Volatile private var virtualDisplay: VirtualDisplay? = null
+    @Volatile private var imageReader: ImageReader? = null
     private var captureThread: HandlerThread? = null
     private val latestFrame = AtomicReference<ByteArray?>(null)
     private val latestJpeg = AtomicReference<ByteArray?>(null)
@@ -338,7 +341,11 @@ class HostService : Service() {
     private fun newReader(width: Int, height: Int, handler: Handler): ImageReader {
         val created = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
         created.setOnImageAvailableListener({ reader ->
-            val image = reader.acquireLatestImage() ?: return@setOnImageAvailableListener
+            val image = try {
+                reader.acquireLatestImage()
+            } catch (_: IllegalStateException) {
+                null                       // closed while this call was queued
+            } ?: return@setOnImageAvailableListener
             try {
                 val plane = image.planes[0]
                 val buffer = plane.buffer
@@ -382,6 +389,29 @@ class HostService : Service() {
         return created
     }
 
+    /**
+     * Ends the capture on the capture thread.
+     *
+     * Closing the reader frees the picture's memory. Doing that here, on the
+     * main thread, while the capture thread was still copying a picture
+     * crashed the whole app. Posted to that thread it waits its turn;
+     * quitSafely lets work that is already queued finish.
+     */
+    private fun stopCapture() {
+        val release = Runnable {
+            virtualDisplay?.release()
+            virtualDisplay = null
+            imageReader?.close()
+            imageReader = null
+        }
+        val thread = captureThread
+        captureThread = null
+        val posted = thread != null && Handler(thread.looper).post(release)
+        if (!posted) release.run()
+        projection?.stop()
+        thread?.quitSafely()
+    }
+
     override fun onDestroy() {
         hostHeartbeat.removeCallbacks(hostHeartbeatTick)
         prefs.edit().putBoolean("sharing", false).putBoolean("host_ready", false)
@@ -395,10 +425,7 @@ class HostService : Service() {
         relayHandle = null
         server?.stop()
         server = null
-        virtualDisplay?.release()
-        imageReader?.close()
-        projection?.stop()
-        captureThread?.quitSafely()
+        stopCapture()
         super.onDestroy()
     }
 
@@ -829,8 +856,55 @@ class HostService : Service() {
             return response
         }
 
+        /** Remembers whether a handler read the request body. */
+        private class BodyTracker(private val inner: IHTTPSession) : IHTTPSession by inner {
+            var attempted = false
+                private set
+            var consumed = false
+                private set
+
+            override fun parseBody(files: MutableMap<String, String>?) {
+                attempted = true
+                inner.parseBody(files)
+                consumed = true
+            }
+        }
+
+        /**
+         * True when nothing of this request is left on the connection.
+         *
+         * NanoHTTPD keeps the connection open but never skips a body that the
+         * handler ignored, for example when the login is refused. The next
+         * request would then start with those bytes and fail. Guests of the
+         * relay share connections, so a stranger without the password could
+         * break the requests of a signed-in guest that way.
+         */
+        private fun bodyIsGone(session: BodyTracker): Boolean {
+            if (session.headers["transfer-encoding"] != null) return false
+            if (session.consumed) return true
+            val header = session.headers["content-length"] ?: return true
+            var left = header.trim().toLongOrNull() ?: return false
+            if (left == 0L) return true
+            // A half-read body has an unknown rest; a large one is not worth
+            // reading. Closing the connection is right for both.
+            if (session.attempted || left < 0L || left > MAX_SKIPPED_BODY) return false
+            return try {
+                val buffer = ByteArray(8192)
+                while (left > 0L) {
+                    val n = session.inputStream.read(buffer, 0, minOf(left, 8192L).toInt())
+                    if (n <= 0) return false
+                    left -= n
+                }
+                true
+            } catch (_: java.io.IOException) {
+                false
+            }
+        }
+
         override fun serve(session: IHTTPSession): Response {
-            val response = route(session)
+            val tracked = BodyTracker(session)
+            val response = route(tracked)
+            if (!bodyIsGone(tracked)) response.closeConnection(true)
             // The same hardening headers as the desktop host.
             response.addHeader("X-Content-Type-Options", "nosniff")
             response.addHeader("Referrer-Policy", "no-referrer")

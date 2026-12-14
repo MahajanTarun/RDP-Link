@@ -1,67 +1,181 @@
-# Security notes
+# Security model
 
-## When is your camera/mic on? (plain-language guarantee)
+## Assets
 
-- **While a session is connected**: if the profile routes camera/mic to this
-  Mac and the session is live, the corresponding ffmpeg bridge runs and the
-  macOS indicator (green dot / 🎥 chip in the app's profile list) shows it.
-  Closing the FreeRDP window or the session stops both within ~1 second.
-- **A session you can't see is still a session**: minimise it on another
-  Space and it keeps streaming. Profile list chips (🎥 camera, 🎤 mic) and
-  the right-click **Stop camera & mic now** action are there for that.
-- **Orphaned processes are impossible**: every bridge and permission probe
-  runs under a parent-death watchdog. If the app is force-quit
-  (Option+⌘+Esc) or crashes, the watchdog kills the device processes within
-  a second. Losing the app never kills your remote desktop itself (by
-  choice — your session survives app crashes; it just stops streaming
-  devices).
+- Screen frames of the host.
+- Input control of the host.
+- Files exchanged through the host file endpoints.
+- The host password, the session tokens and the device identity key.
 
-## Passwords
-- macOS: stored in the login **Keychain** under service
-  `com.eminentailabs.UbuntuRDPManager`, keyed by profile ID. This is the
-  pre-rename service name, kept deliberately so passwords survive the
-  "Ubuntu RDP Manager" → "RDP Link" rename without migration.
-- Linux: stored via `secret-tool` (libsecret) when available; otherwise a
-  `0600` JSON file in the config dir (documented plaintext fallback — check
-  `docs/INSTALL.md`).
-- v4 stores values as `hex:` + hexdump. This works around a macOS 26 quirk
-  where `security -w` hex-prints non-ASCII passwords on read (which used to
-  corrupt them). Reads transparently decode the prefix; raw values written
-  by v3 still read fine.
-- FreeRDP receives the password via **stdin** (`/from-stdin`) or the
-  `FREERDP_ASKPASS` helper — it never appears in the process argument list,
-  which any local user can see via `ps`.
-- The askpass helper is written `0700` and only decodes the Keychain value.
+## Trust boundaries
 
-## Device streams
-- The camera/mic bridges are **unencrypted MPEG-TS over UDP** (7272/7273),
-  sent only while a connection with those routes is active. Everything is
-  terminated on disconnect (SIGTERM → SIGKILL escalation).
-- The receiver handshake (7274/7275) is a 20-line Python responder that
-  answers pings only.
-- Anyone on the LAN can *see* the stream if they can sniff it, and could
-  send frames to a receiver that doesn't filter sources. **Mitigate on
-  untrusted networks** by scoping the firewall to your client:
-  ```sh
-  sudo ufw delete allow 7272:7275/udp
-  sudo ufw allow from <client-ip> to any port 7272:7275 proto udp
-  ```
-- HTTPS/SRT-wrapped streams are a planned improvement (tracked in
-  docs/DEVELOPMENT.md) — until then, treat the bridge as LAN-grade privacy,
-  not internet-grade.
+| Boundary | Protection |
+| --- | --- |
+| Guest → host HTTP | Session cookie or `X-Office-Password` on every frame/input/clipboard/file request |
+| Guest → host WebSocket | Same credentials, plus an `Origin` check that rejects cross-site upgrades |
+| Guest → host HTTP (cross-site) | `Origin` check on state-changing requests, `SameSite=Strict` session cookie |
+| Host ↔ rendezvous | Ed25519 signature over method, URI, timestamp and body hash; the peer ID is derived from the signing key |
+| Host → guest (relay) | The relay forwards requests only over the host's authenticated tunnel; the guest still needs the host password |
+| LAN discovery | mDNS advertises the service; connecting still requires the password |
+| Android input helper | BIND_ACCESSIBILITY_SERVICE permission; user must enable it manually |
 
-## Certificates
-`/cert:tofu` (trust on first use) is on by default, mirroring Windows RDP
-behaviour: the first-seen host certificate is remembered; changes are
-rejected. Turn it off per profile if your PKI dictates.
+## Host authentication
 
-## Files & clipboard
-`/drive:MacFiles,$HOME` exposes your **entire home directory** to the remote
-session when "Share computer files" is on. Scope it down by editing
-`rdp_manager/connection.py::build_args` if you only need a folder.
+The access password is never accepted as a URL parameter, and current clients
+never send it at all. Login is a challenge-response:
 
-## What we don't do
-- No telemetry, no network calls beyond your RDP host, the UDP bridges and
-  the receiver handshake.
-- No root: the client app never elevates; the host installer uses sudo only
-  in the terminal window you control.
+1. `GET /session/challenge` returns a single-use nonce (valid for one minute).
+2. The guest sends `POST /session` with
+   `{"nonce": ..., "proof": HMAC-SHA256(key = password, message = nonce)}`.
+3. The host answers with a session token, valid for 12 hours.
+
+Somebody listening on a plain-HTTP LAN link, or the operator of a relay, sees a
+nonce and a proof that cannot be replayed and do not reveal the password. The
+browser viewer, the control panel, the desktop viewer and the CLI all log in
+this way and then authenticate with the session only.
+
+| Credential | Used by |
+| --- | --- |
+| `rdplink_sid` cookie (HttpOnly, SameSite=Strict) | Browsers, after `POST /session` |
+| `X-Rdp-Session: <session token>` | Desktop viewer and CLI (no cookie jar) |
+| `?token=<media token>` | Media players such as `ffplay` that cannot send headers |
+| `X-Office-Password: <password>` | Legacy clients, scripts, and the fallback for hosts without the challenge endpoint (older releases, the Android host) |
+
+Challenge-response protects the password from a passive listener. It is not a
+substitute for TLS: without `--tls` an active attacker on the path can still
+take over the session, or strip the challenge so that a client falls back to
+the password header.
+
+### HTTPS on the host
+
+`office-rdp --host --tls` serves HTTPS with a self-signed certificate that is
+created once and reused, and prints its SHA-256 fingerprint. Guests verify that
+fingerprint: `rdp-link --connect https://host:8088 --tls-fingerprint AA:BB:...`
+pins it (a mismatch aborts the connection), and a browser shows it in the
+certificate warning. `--tls-cert` / `--tls-key` use a certificate from a CA
+instead.
+
+### View-only mode
+
+`--read-only` is enforced in front of every handler: input, clipboard writes,
+uploads, display switching, recording, quit, USB bind/unbind, serial, guest
+microphone, guest camera and forwarded ports all answer 403.
+
+### Host camera and microphone
+
+`/audio` and `/camera.mjpg` answer 403 unless the host was started with
+`--allow-audio` / `--allow-camera` or with an explicit `--audio-input` /
+`--camera-device`.
+
+`POST /media-token` (authenticated with the password or the session cookie)
+returns a separate token that is valid for two minutes and only opens the
+read-only media paths. A full session token is never accepted in a URL, so a
+media URL that leaks through a process list or a player log cannot drive
+input, read the clipboard or manage devices.
+
+The password is also kept out of the process list: the launcher writes it to a
+`0600` file and starts the agent with `--password-file`.
+
+## Rendezvous authentication
+
+Every request that changes or reads registry state is signed with the device's
+Ed25519 key (`core/peerauth`):
+
+- the peer ID in the request **must** equal `SHA-256(public key)` truncated to
+  nine digits, so a signature can only ever claim the ID that belongs to that
+  key;
+- the signature covers the method, the request URI, a timestamp, a unique
+  nonce and a hash of the body, so it cannot be replayed for another endpoint
+  or payload;
+- timestamps older than five minutes are rejected, and a nonce that was
+  already used inside that window is refused, so a captured request cannot be
+  replayed even to the same endpoint;
+- the first key seen for a peer ID is pinned, so a later registration with a
+  different key is refused.
+
+This applies to `/register`, `/tunnel`, `/policy` and `/peers`. `/resolve` stays
+open — a guest has to resolve an ID it already knows — but it is rate limited
+to one lookup per two seconds per address.
+
+`/peers` returns the peer IDs and aliases to a signed caller that has
+registered itself. The LAN addresses are only returned when the request
+carries the relay's admin token (`--admin-token`, `RDPLINK_ADMIN_TOKEN`), so
+an unprivileged caller cannot map the network. `/pair/start` and
+`/pair/verify` need a signature too, and only the two parties in a pairing may
+complete it.
+
+The nine-digit peer ID is a lookup handle, not a secret. It is short for
+AnyDesk-style usability, so it is guessable in principle; knowing it is not
+enough to register, take over a tunnel or read another peer's policy, because
+those operations require the matching Ed25519 key. `/resolve` is rate limited
+to one lookup per two seconds per address, which keeps the ID space from being
+enumerated quickly.
+
+The in-memory tables are bounded, so a caller cannot exhaust the server:
+10,000 pinned keys (least recently used evicted), 1,024 pending pairings,
+10,000 peer records (entries older than a day are swept), 50,000 replay
+nonces (expired entries swept) and 4,096 resolve-throttle entries.
+
+## Hardening already in place
+
+- Password comparison is constant-time on every platform.
+- `Origin` is checked inside the shared auth path, so the device bridge
+  endpoints and `/session` are covered as well as the screen and input routes.
+- Through the relay, the host's session cookie is narrowed to
+  `Path=/t/<peerId>/`, so two devices on the same relay never share or
+  overwrite each other's cookie.
+- Failed logins are throttled per address, and the throttle table is bounded
+  (4096 entries) so it cannot be used to exhaust memory.
+- `X-Forwarded-For` is only believed when the request carries the per-process
+  secret of the in-process relay client, so a local process cannot spoof an
+  address and bypass the limiter.
+- WebSocket upgrades and state-changing requests check the `Origin` header, so
+  a web page on another site cannot drive the host.
+- Path traversal on file upload/download is blocked by `sanitizeName`.
+- Downloads are served as `Content-Disposition: attachment`.
+- Recording names are sanitized and written under the user config directory.
+- Input is disabled in `--read-only` mode.
+- The Android foreground service is `mediaProjection`, non-exported, and stops
+  when the projection is revoked.
+- Android backups are disabled (`allowBackup=false`) so the password and seed
+  are not copied off-device by default.
+- The accessibility helper only performs gestures and text edits; it does not
+  read screen content for transmission.
+
+## Known limitations
+
+- LAN traffic is plain HTTP unless the host runs with `--tls`. The password is
+  not sent, but screen frames and input are readable by anyone on the path.
+- The Android host has no challenge endpoint and no TLS; guests fall back to
+  the password header for it.
+- **Peer IDs are nine digits.** That is short enough to search for a key that
+  hashes to somebody else's ID, so the relay's key pin is what prevents
+  impersonation. Run the relay with `--state-file` so pins survive a restart;
+  pins of peers that are connected or were seen in the last seven days are
+  never evicted, and one address can introduce at most 30 new identities a
+  minute. A relay without a state file trusts the first key to claim an ID
+  after each restart.
+- **Path-mode relays share one browser origin.** Hosts tunnelled at
+  `/t/<id>/` can script each other's guest pages; the relay rejects the simple
+  cross-host requests but cannot fully isolate them. Use `--tunnel-domain`
+  (one origin per host) for any relay that serves hosts you do not control,
+  or `--allowed-peers` to limit the relay to your own devices.
+- The Linux camera and microphone receivers accept an unauthenticated,
+  unencrypted UDP stream. The camera receiver runs as an unprivileged,
+  sandboxed service and the installer limits the firewall rule to the client
+  that ran it, but any machine that can reach the ports can inject media.
+- The rendezvous server keeps the peer registry in memory; restart it to
+  forget the peers. Run it behind TLS for WAN use.
+- A relay guest can see the host's LAN address through `/resolve`; the address
+  is only returned for peers that are online.
+- Session recording captures the raw H.264 stream without encryption at rest.
+- The host clipboard is read on demand (cached for 750 ms) instead of polled in
+  the background, which keeps helper processes from running when nobody is
+  connected.
+- The password is a shared secret between the host and the guest. There is no
+  per-user identity on the host side yet.
+
+## Reporting
+
+Please report vulnerabilities privately to the maintainers rather than opening a
+public issue with exploit details.
