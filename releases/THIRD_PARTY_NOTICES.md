@@ -1,7 +1,7 @@
 # Third-party notices and open-source compliance
 
-RDP Link is developed and distributed by **Eminent AI Labs Pvt. Ltd.**
-(<https://www.eminentailabs.com>) and released under the MIT License (see
+RDP Link is developed and distributed by **Tarun Mahajan**
+(<https://github.com/MahajanTarun>) and released under the MIT License (see
 [`LICENSE`](LICENSE)).
 
 This file records every third-party component that is compiled into, bundled
@@ -18,7 +18,7 @@ must accompany a binary distribution.
   permissive licenses compatible with RDP Link's MIT distribution, provided the
   copyright notices and license texts in this file are retained.
 - **No third-party fonts, icon sets or UI frameworks are bundled.** The logo,
-  app icons and UI are original assets owned by Eminent AI Labs Pvt. Ltd. The
+  app icons and UI are original assets owned by Tarun Mahajan The
   interface is *inspired by* Ant Design; no Ant Design code or assets are
   shipped, and Ant Design is a trademark of Ant Group.
 - **FFmpeg, v4l2loopback, usbip, BlackHole and Tesseract are not redistributed.**
@@ -81,13 +81,13 @@ Versions match `go.mod` / the Android Gradle files at the 0.2.1 release.
 4. If you bundle FFmpeg with your own build, comply with that FFmpeg build's
    license (LGPL requires dynamic linking/notice; GPL requires source).
 5. The MIT license grants no trademark rights. Do not use the RDP Link name,
-   logo or the Eminent AI Labs name to endorse a derived product without
+   logo or the Tarun Mahajan name to endorse a derived product without
    permission.
 
 ## Reporting a licensing concern
 
 If you believe a component is missing attribution or is used incorrectly,
-contact Eminent AI Labs Pvt. Ltd. through <https://www.eminentailabs.com> and we
+contact Tarun Mahajan through <https://github.com/MahajanTarun> and we
 will correct the notice in the next release.
 
 ---
@@ -2074,7 +2074,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ````
 
-### golang.org/x/crypto `v0.58.0`
+### golang.org/x/crypto `v0.60.0`
 
 Source: `LICENSE`
 
@@ -2144,7 +2144,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ````
 
-### golang.org/x/net `v0.61.0`
+### golang.org/x/net `v0.64.0`
 
 Source: `LICENSE`
 
@@ -2179,7 +2179,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ````
 
-### golang.org/x/sys `v0.49.0`
+### golang.org/x/sys `v0.50.0`
 
 Source: `LICENSE`
 
