@@ -36,8 +36,10 @@ if (Get-Command gcc -ErrorAction SilentlyContinue) {
     $env:CGO_LDFLAGS = "-static-libgcc -static-libstdc++ -static"
     # A dependency links -lssp. Newer MinGW builds have no separate libssp
     # (its functions moved into the runtime), so give the linker an empty one.
-    $ssp = & gcc -print-file-name=libssp.a
-    if ($ssp -eq "libssp.a") {
+    # Ask g++, which does the linking: PATH can hold two different toolchains.
+    $ssp = (& g++ -print-file-name=libssp.a | Out-String).Trim()
+    Write-Host "libssp: $ssp"
+    if (-not [IO.Path]::IsPathRooted($ssp) -or -not (Test-Path $ssp)) {
         $sspDir = Join-Path ([IO.Path]::GetTempPath()) "rdplink-ssp"
         New-Item -ItemType Directory -Force $sspDir | Out-Null
         & ar rc (Join-Path $sspDir "libssp.a")

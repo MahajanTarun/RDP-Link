@@ -57,6 +57,12 @@ jobs:
           # Pinned: a tool that changes under us must not change what CI accepts.
           go install github.com/securego/gosec/v2/cmd/gosec@v2.30.0
           go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+      - name: Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libx11-dev libxtst-dev libxkbcommon-dev libxkbcommon-x11-dev \
+            libx11-xcb-dev libxcb-xkb-dev libxext-dev libpng-dev
       - name: Run security scans
         run: bash scripts/security-scan.sh
 
@@ -191,7 +197,10 @@ jobs:
           # Without the signing secrets this is a smoke build only: opt in to
           # debug signing so the APK is installable but never mistaken for a
           # release (see android/app/build.gradle).
-          if [ -z "$OFFICERDP_KEYSTORE_PASSWORD" ]; then
+          if [ ! -s android/app/officerdp.keystore ]; then
+            # A missing secret arrives as an empty string, which Gradle would
+            # read as "a password is set".
+            unset OFFICERDP_KEYSTORE_PASSWORD
             export OFFICERDP_ALLOW_DEBUG_SIGNING=1
           fi
           cd android

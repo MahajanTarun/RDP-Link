@@ -24,7 +24,9 @@ echo "==> gosec (medium and above)"
 CGO_ENABLED=0 "$GOSEC" -quiet -severity medium -exclude-dir=.build ./...
 
 echo "==> govulncheck"
-CGO_ENABLED=0 "$GOVULN" ./...
+# The X11 screen capture dependency only type-checks with cgo on Linux.
+cgo=0; [[ "$(uname -s)" == Linux ]] && cgo=1
+CGO_ENABLED=$cgo "$GOVULN" ./...
 
 if command -v shellcheck >/dev/null 2>&1; then
   echo "==> shellcheck"
