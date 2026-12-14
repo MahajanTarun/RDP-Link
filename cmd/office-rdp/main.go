@@ -22,14 +22,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eminentailabs/office-rdp/core/host"
-	"github.com/eminentailabs/office-rdp/core/identity"
-	"github.com/eminentailabs/office-rdp/core/input"
-	"github.com/eminentailabs/office-rdp/core/mdns"
-	"github.com/eminentailabs/office-rdp/core/pairing"
-	"github.com/eminentailabs/office-rdp/core/peerauth"
-	"github.com/eminentailabs/office-rdp/core/peers"
-	"github.com/eminentailabs/office-rdp/core/relay"
+	"github.com/MahajanTarun/RDP-Link/core/host"
+	"github.com/MahajanTarun/RDP-Link/core/identity"
+	"github.com/MahajanTarun/RDP-Link/core/input"
+	"github.com/MahajanTarun/RDP-Link/core/mdns"
+	"github.com/MahajanTarun/RDP-Link/core/pairing"
+	"github.com/MahajanTarun/RDP-Link/core/peerauth"
+	"github.com/MahajanTarun/RDP-Link/core/peers"
+	"github.com/MahajanTarun/RDP-Link/core/relay"
 	"github.com/kbinani/screenshot"
 	"github.com/pion/mediadevices"
 )
@@ -115,7 +115,7 @@ func main() {
 	}
 
 	if *version {
-		fmt.Println("office-rdp 0.2.1")
+		fmt.Println("office-rdp 0.2.2")
 		return
 	}
 
@@ -507,13 +507,13 @@ func main() {
 				fmt.Fprintln(os.Stderr, "install:", err)
 				return
 			}
-			path := filepath.Join(dir, "com.eminentailabs.officerdp.plist")
+			path := filepath.Join(dir, "io.github.mahajantarun.rdplink.plist")
 			// The password is read from a 0600 file, so it never shows up in
 			// the process list.
 			content := fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>Label</key><string>com.eminentailabs.officerdp</string>
+<key>Label</key><string>io.github.mahajantarun.rdplink</string>
 <key>ProgramArguments</key><array>
 <string>%s</string><string>--host</string><string>--port</string><string>%d</string>
 <string>--password-file</string><string>%s</string>
@@ -525,6 +525,17 @@ func main() {
 			if err := os.WriteFile(path, []byte(content), 0o600); err != nil { // #nosec G306 G703
 				fmt.Fprintln(os.Stderr, "install:", err)
 				return
+			}
+			// Versions up to 0.2.1 used another label. Left in place, that agent
+			// would start a second host on the same port at every login.
+			for _, pattern := range []string{"com.*.officerdp.plist", "com.*.rdplink.host.plist"} {
+				old, _ := filepath.Glob(filepath.Join(dir, pattern))
+				for _, stale := range old {
+					_ = exec.Command("launchctl", "unload", stale).Run() // #nosec G204 -- our own agent file
+					if err := os.Remove(stale); err == nil {             // #nosec G703 -- fixed per-user dir
+						fmt.Println("Removed the previous LaunchAgent:", stale)
+					}
+				}
 			}
 			fmt.Println("Installed LaunchAgent:", path)
 			fmt.Println("Access password file:", servicePasswordPath())

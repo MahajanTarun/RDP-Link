@@ -37,8 +37,8 @@ def test_phone_passwords_match_the_desktop_format():
     import pathlib
     import pytest
     from rdp_manager import hostproc
-    kt = (pathlib.Path(__file__).parents[2] / "android/app/src/main/java/com"
-          "/eminentailabs/officerdp/MainActivity.kt")
+    kt = (pathlib.Path(__file__).parents[2] / "android/app/src/main/java/io/github"
+          "/mahajantarun/rdplink/MainActivity.kt")
     if not kt.exists():
         pytest.skip("phone source is not part of this checkout")
     kt = kt.read_text(encoding="utf-8")

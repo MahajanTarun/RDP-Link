@@ -166,7 +166,7 @@ server, and the page removes it from the address bar as soon as it is read.
 
 ```sh
 adb -s <serial> install -r app-release.apk
-adb -s <serial> shell am start -n com.eminentailabs.officerdp/.MainActivity
+adb -s <serial> shell am start -n io.github.mahajantarun.rdplink/.MainActivity
 
 # Host: start sharing, choose "Share entire screen", then
 adb -s <serial> forward tcp:18095 tcp:8095

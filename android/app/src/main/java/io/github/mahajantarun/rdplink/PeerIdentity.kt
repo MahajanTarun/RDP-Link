@@ -1,4 +1,4 @@
-package com.eminentailabs.officerdp
+package io.github.mahajantarun.rdplink
 
 import android.content.Context
 import java.security.MessageDigest

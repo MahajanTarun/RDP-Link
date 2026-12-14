@@ -8,14 +8,14 @@ def keystoreFile = env["OFFICERDP_KEYSTORE_FILE"] ?: "officerdp.keystore"
 def keystorePassword = env["OFFICERDP_KEYSTORE_PASSWORD"]
 
 android {
-    namespace 'com.eminentailabs.officerdp'
+    namespace 'io.github.mahajantarun.rdplink'
     compileSdk 36
     defaultConfig {
-        applicationId "com.eminentailabs.officerdp"
+        applicationId "io.github.mahajantarun.rdplink"
         minSdk 29
         targetSdk 36
-        versionCode 3
-        versionName "0.2.1"
+        versionCode 4
+        versionName "0.2.2"
         resourceConfigurations += ["en"]
     }
 

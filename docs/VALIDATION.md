@@ -258,7 +258,7 @@ probe: OK 160989 bytes 1512x982
 ```
 $ adb install -r RDPLink-android-release.apk
 Success
-$ adb shell am start -n com.eminentailabs.officerdp/.MainActivity
+$ adb shell am start -n io.github.mahajantarun.rdplink/.MainActivity
 # Started sharing, chose "Share entire screen"
 $ adb forward tcp:18095 tcp:8095
 $ curl -s http://127.0.0.1:18095/info
@@ -411,7 +411,7 @@ On macOS the `.pkg` postinstall writes `/usr/local/bin/rdp-link`,
 | `dist/linux/rdplink-linux-arm64.deb` | 23 MB | `office-rdp`, `office-rdp-rendezvous`, `rdp-link`, docs; postinst loads the modules and the uinput rule |
 | `dist/linux/rdplink-linux-amd64.deb` | 24 MB | same payload for x86-64 |
 | `dist/linux/rdplink-linux.tar.gz` | 74 MB | both architectures plus the launcher |
-| `dist/android/RDPLink-android-release.apk` | 49 MB | signed with the Office RDP release key (`CN=Office RDP, O=Eminent AI Labs`, SHA-256 `de7382e4…9283`), `versionCode 2`, Ant Design UI, guest viewer bundled |
+| `dist/android/RDPLink-android-release.apk` | 49 MB | signed with the release key of that version, `versionCode 2`, Ant Design UI, guest viewer bundled |
 | `dist/android/RDPLink-android-release.aab` | 19 MB | Play upload bundle, same release key |
 
 The Android package grew because the Go core (identity, signed rendezvous

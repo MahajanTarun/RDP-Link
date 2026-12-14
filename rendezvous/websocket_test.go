@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eminentailabs/office-rdp/core/relay"
+	"github.com/MahajanTarun/RDP-Link/core/relay"
 	"github.com/gorilla/websocket"
 )
 

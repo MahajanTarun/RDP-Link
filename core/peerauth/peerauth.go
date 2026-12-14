@@ -22,7 +22,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eminentailabs/office-rdp/core/identity"
+	"github.com/MahajanTarun/RDP-Link/core/identity"
 )
 
 const (

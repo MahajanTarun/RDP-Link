@@ -127,11 +127,13 @@
   }
   #stage.fill { overflow: hidden; }
   #center {
-    min-width: 100%; min-height: 100%;
+    /* Grows with the picture: a centred child that overflows could not be
+       scrolled back to its left edge. */
+    width: max-content; min-width: 100%; min-height: 100%;
     display: flex; align-items: center; justify-content: center;
   }
   #frame {
-    display: block; image-rendering: auto; cursor: crosshair; touch-action: none;
+    display: block; flex: none; image-rendering: auto; cursor: crosshair; touch-action: none;
     border-radius: 2px; background: #000;
     box-shadow: 0 6px 16px 0 rgba(0, 0, 0, 0.12), 0 3px 6px -4px rgba(0, 0, 0, 0.12);
   }
@@ -687,6 +689,11 @@
     return await res.blob();
   }
 
+  function fitScale() {
+    const pad = parseFloat(getComputedStyle(stage).paddingLeft) * 2 || 0;
+    return Math.min((stage.clientWidth - pad) / frameW, (stage.clientHeight - pad) / frameH);
+  }
+
   function applyZoom() {
     if (!frameW || !frameH) return;
     const css = getComputedStyle(stage);
@@ -950,9 +957,61 @@
     cursorEl.style.top = r.top + cursor.y / frameH * r.height + 'px';
   }
   stage.addEventListener('scroll', drawCursor);
+  // A zoomed picture is larger than the screen: move the view with the cursor.
+  function followCursor() {
+    const r = frame.getBoundingClientRect(), s = stage.getBoundingClientRect(), edge = 48;
+    const x = r.left + cursor.x / frameW * r.width, y = r.top + cursor.y / frameH * r.height;
+    if (x < s.left + edge) stage.scrollLeft -= s.left + edge - x;
+    else if (x > s.right - edge) stage.scrollLeft += x - s.right + edge;
+    if (y < s.top + edge) stage.scrollTop -= s.top + edge - y;
+    else if (y > s.bottom - edge) stage.scrollTop += y - s.bottom + edge;
+  }
   const at = () => ({ x: Math.round(cursor.x), y: Math.round(cursor.y) });
   const middle = (ts) => ({ x: (ts[0].clientX + ts[1].clientX) / 2,
                             y: (ts[0].clientY + ts[1].clientY) / 2 });
+  const spread = (ts) => Math.hypot(ts[0].clientX - ts[1].clientX,
+                                    ts[0].clientY - ts[1].clientY);
+  const zoomedIn = () => stage.scrollWidth > stage.clientWidth + 1 ||
+                         stage.scrollHeight > stage.clientHeight + 1;
+
+  // Two fingers: spread or close them to zoom, drag them to look around a
+  // zoomed picture. When the whole picture is visible a drag scrolls the
+  // remote page instead.
+  function twoFingers(ts) {
+    const m = middle(ts), d = spread(ts);
+    if (!touch.mode) {
+      if (Math.abs(d - touch.d) > 24) {
+        touch.mode = 'zoom';
+        touch.d = d;
+        const r = frame.getBoundingClientRect();
+        touch.scale = r.width / frameW;
+        touch.fx = (touch.x - r.left) / r.width;
+        touch.fy = (touch.y - r.top) / r.height;
+      } else if (Math.hypot(m.x - touch.x, m.y - touch.y) > 14) {
+        touch.mode = zoomedIn() ? 'pan' : 'wheel';
+      } else return;
+      touch.moved = true;
+    }
+    if (touch.mode === 'zoom') {
+      // Keep the spot that was between the fingers at the start under them.
+      const fit = fitScale();
+      const scale = Math.max(fit, Math.min(Math.max(4, fit), touch.scale * d / touch.d));
+      zoomMode = scale <= fit * 1.03 ? 'fit' : scale.toFixed(3);
+      applyZoom();
+      const n = frame.getBoundingClientRect();
+      stage.scrollLeft += n.left + touch.fx * n.width - m.x;
+      stage.scrollTop += n.top + touch.fy * n.height - m.y;
+    } else if (touch.mode === 'pan') {
+      stage.scrollLeft -= m.x - touch.x;
+      stage.scrollTop -= m.y - touch.y;
+    } else {
+      const dy = m.y - touch.y;
+      if (Math.abs(dy) <= 14) return;
+      send({ type: 'wheel', delta: dy > 0 ? 1 : -1 });
+    }
+    touch.x = m.x; touch.y = m.y;
+    drawCursor();
+  }
 
   stage.addEventListener('touchstart', (ev) => {
     if (!connected || !frameW || !overlay.classList.contains('hidden')) return;
@@ -961,7 +1020,7 @@
     if (ev.touches.length === 2) {
       if (touch && touch.drag) send({ type: 'up', ...at(), button: 1 });
       const m = middle(ev.touches);
-      touch = { two: true, x: m.x, y: m.y, moved: false, start: Date.now() };
+      touch = { two: true, x: m.x, y: m.y, d: spread(ev.touches), moved: false, start: Date.now() };
       return;
     }
     if (ev.touches.length !== 1) return;
@@ -983,12 +1042,7 @@
     if (!touch) return;
     ev.preventDefault();
     if (touch.two) {
-      if (ev.touches.length < 2) return;
-      const m = middle(ev.touches), dy = m.y - touch.y;
-      if (Math.abs(dy) > 14) {
-        touch.moved = true; touch.y = m.y;
-        send({ type: 'wheel', delta: dy > 0 ? 1 : -1 });
-      }
+      if (ev.touches.length === 2) twoFingers(ev.touches);
       return;
     }
     const t = ev.touches[0];
@@ -1001,6 +1055,7 @@
       cursor.x = Math.max(0, Math.min(frameW - 1, cursor.x + dx * frameW / r.width * 1.2));
       cursor.y = Math.max(0, Math.min(frameH - 1, cursor.y + dy * frameH / r.height * 1.2));
       touch.x = t.clientX; touch.y = t.clientY;
+      followCursor();
       drawCursor();
       send({ type: 'move', ...at() });
     } else if (Math.abs(dy) > 12) {
@@ -1015,7 +1070,8 @@
     clearTimeout(holdTimer);
     if (ev.touches.length) return;        // wait for the last finger
     const quick = !cancelled && !touch.moved && Date.now() - touch.start < 450;
-    if (touch.drag) send({ type: 'up', ...at(), button: 1 });
+    if (touch.mode === 'zoom') setZoomMode(zoomMode, false);
+    else if (touch.drag) send({ type: 'up', ...at(), button: 1 });
     else if (quick && pointerMode() && cursor) {
       send({ type: 'click', ...at(), button: touch.two ? 3 : 1 });
     } else if (quick && !pointerMode()) {
@@ -1248,7 +1304,7 @@
         // leave slider as last numeric
       } else {
         slider.value = Math.round(Number(zoomMode) * 100);
-        val.textContent = slider.value + '%';
+        val.textContent = Math.round(Number(zoomMode) * 100) + '%';
       }
     }
   }

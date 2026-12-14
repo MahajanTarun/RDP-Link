@@ -25,11 +25,11 @@ pkgbuild --analyze --root "$STAGE" "$COMPONENTS" >/dev/null
   || /usr/libexec/PlistBuddy -c "Add :0:BundleIsRelocatable bool false" "$COMPONENTS"
 
 VERSION="$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" \
-  "$APP/Contents/Info.plist" 2>/dev/null || echo 0.2.1)"
+  "$APP/Contents/Info.plist" 2>/dev/null || echo 0.2.2)"
 
 pkgbuild --root "$STAGE" \
   --component-plist "$COMPONENTS" \
-  --identifier com.eminentailabs.rdplink \
+  --identifier io.github.mahajantarun.rdplink \
   --version "$VERSION" \
   --scripts "$ROOT/packaging/macos/scripts" \
   --install-location / \

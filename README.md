@@ -10,26 +10,20 @@
 </p>
 
 <p align="center">
-  Built and maintained by
-  <a href="https://www.eminentailabs.com"><strong>Eminent AI Labs Pvt. Ltd.</strong></a>
-</p>
-
-<p align="center">
   Developed by <a href="https://github.com/MahajanTarun"><strong>Tarun Mahajan</strong></a> as an open source side project. Contributions are welcome.
 </p>
 
 <p align="center">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-22c55e.svg" /></a>
-  <img alt="Version 0.2.1" src="https://img.shields.io/badge/version-0.2.1-1677ff.svg" />
+  <img alt="Version 0.2.2" src="https://img.shields.io/badge/version-0.2.2-1677ff.svg" />
   <img alt="Platforms" src="https://img.shields.io/badge/platforms-macOS%20%7C%20Linux%20%7C%20Windows%20%7C%20Android-111827.svg" />
   <img alt="Go 1.26" src="https://img.shields.io/badge/Go-1.26-00ADD8.svg" />
   <img alt="Tests" src="https://img.shields.io/badge/tests-243%20passing-brightgreen.svg" />
-  <a href="https://www.eminentailabs.com"><img alt="Built by Eminent AI Labs" src="https://img.shields.io/badge/built%20by-Eminent%20AI%20Labs-7c3aed.svg" /></a>
 </p>
 
 <p align="center">
   <a href="https://mahajantarun.github.io/RDP-Link/">Website</a> ·
-  <a href="#downloads-v021">Download</a> ·
+  <a href="#downloads-v022">Download</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="#security-model">Security</a> ·
@@ -49,7 +43,7 @@ or a small desktop app on the guest, and no cloud account. It is **not** a
 Microsoft RDP server and does not implement the RDP wire protocol — the name
 refers to the product, not to Microsoft's protocol.
 
-> **Project status — 0.2.1.** LAN and relay flows are implemented and validated
+> **Project status — 0.2.2.** LAN and relay flows are implemented and validated
 > end to end. The remaining gaps are external: Apple Developer ID
 > notarization, Windows Authenticode, real-hardware Windows capture, macOS
 > camera/USB kernel extensions and store publishing. See
@@ -57,25 +51,49 @@ refers to the product, not to Microsoft's protocol.
 
 ## See it in action
 
-Recorded from the real app: a browser controlling a Linux demo computer, played
-at 1.2x speed.
-[Watch the full demo video](landing_page/assets/media/demo.mp4) (25 seconds).
+Six short stories with a voiceover, about half a minute each.
+[Watch them on the project page](https://mahajantarun.github.io/RDP-Link/#demo). The app is real; the shop, factory and
+office screens are samples made for the demo.
 
-**Connect.** Enter the access code in any browser.
+| | | |
+| --- | --- | --- |
+| <a href="https://mahajantarun.github.io/RDP-Link/#demo"><img src="landing_page/assets/media/story-kvm.webp" alt="One desk, many computers: open the narrated video" width="260" /></a><br>**One desk, many computers** | <a href="https://mahajantarun.github.io/RDP-Link/#demo"><img src="landing_page/assets/media/story-it.webp" alt="IT support: open the narrated video" width="260" /></a><br>**IT support** | <a href="https://mahajantarun.github.io/RDP-Link/#demo"><img src="landing_page/assets/media/story-shop.webp" alt="Shop menu board: open the narrated video" width="260" /></a><br>**Shop menu board** |
+| <a href="https://mahajantarun.github.io/RDP-Link/#demo"><img src="landing_page/assets/media/story-factory.webp" alt="Factory line: open the narrated video" width="260" /></a><br>**Factory line** | <a href="https://mahajantarun.github.io/RDP-Link/#demo"><img src="landing_page/assets/media/story-school.webp" alt="Classroom: open the narrated video" width="260" /></a><br>**Classroom** | <a href="https://mahajantarun.github.io/RDP-Link/#demo"><img src="landing_page/assets/media/story-phone.webp" alt="From a phone: open the narrated video" width="260" /></a><br>**From a phone** |
 
-<img src="landing_page/assets/media/connect.gif" alt="Typing the access code and seeing the remote desktop" width="760" />
+**Switch between computers.** Each one is a browser tab.
 
-**Control.** Type, click and open windows on the remote computer.
+<img src="landing_page/assets/media/kvm.gif" alt="Switching between a web server, an office PC and a factory line in browser tabs" width="760" />
 
-<img src="landing_page/assets/media/control.gif" alt="Running commands and opening the file manager remotely" width="760" />
+**Work from a phone.** Turn it sideways, pinch to zoom, edit and send.
+
+<img src="landing_page/assets/media/phone.gif" alt="Phone in landscape: pinching to zoom, changing a price and sending an invoice" width="760" />
 
 **Send a file.** Upload it, then read it on the other side.
 
 <img src="landing_page/assets/media/files.gif" alt="Uploading a price list and opening it on the remote computer" width="760" />
 
-| From a phone browser | Desktop app |
-| --- | --- |
-| <img src="landing_page/assets/media/phone.gif" alt="The same desktop in a phone-sized browser" width="230" /> | <img src="landing_page/assets/media/app.webp" alt="RDP Link desktop app, Share tab" width="520" /> |
+**Desktop app.**
+
+<img src="landing_page/assets/media/app.webp" alt="RDP Link desktop app, Share tab" width="520" />
+
+## Why it exists
+
+I wanted to run several PCs, servers and devices from one desk. A KVM switch
+meant buying a box and living with the wiring. KVM software was neater, but
+mixing systems, working outside the local network, updates and failures got in
+the way, and many of the good ones charged a subscription or a one-time fee.
+
+RDP Link is the answer I wanted: one browser, one keyboard and one mouse for
+Windows, Mac, Linux and Android, on your network or through your own relay, free
+for everyone.
+
+| | KVM switch box | RDP Link |
+| --- | --- | --- |
+| Cables | Screen, keyboard and mouse cables to every machine | The network you already have |
+| Distance | Same desk or room, unless you buy a KVM over IP | Same network, or over the internet through your own relay |
+| Adding a computer | A free port, or a bigger box | Install the app and open another tab |
+| Cost | You buy the box and the cables | Free. No subscription and no one-time fee |
+| BIOS screens, or before the system starts | Works | Not available. The computer must be running |
 
 ## Where it can be used
 
@@ -87,37 +105,25 @@ at 1.2x speed.
 | Manufacturing | Reach the PC beside a machine and read its serial console |
 | Logistics | See what a packing-station PC or Android handheld is showing |
 | Clinics and front desks | Maintain reception PCs on your own network, within your privacy rules |
+| One desk, many computers | Work on several PCs and servers from one keyboard and mouse, one browser tab each |
 | Hotels and signage | Restart or change a lobby screen without taking it down |
 | Software teams | Reach a headless Linux box, forward a port, script a screenshot |
 | Freelancers and small offices | Use the office desktop from home through your own relay |
 
-## Built by Eminent AI Labs
+## About the project
 
-RDP Link is developed by
-[Tarun Mahajan](https://github.com/MahajanTarun) and released by
-**[Eminent AI Labs Pvt. Ltd.](https://www.eminentailabs.com)** — an independent
-software company building practical, self-hostable tools.
-
-| | |
-| --- | --- |
-| **Company** | Eminent AI Labs Pvt. Ltd. |
-| **Website** | [www.eminentailabs.com](https://www.eminentailabs.com) |
-| **Product** | RDP Link (this repository) |
-| **Platforms** | macOS · Linux · Windows · Android |
-| **License** | MIT — free and open source |
-| **Support** | Use the contact details on the company website for business, partnership, security or commercial-support enquiries. |
-
-The company owns the release signing key used for the Android build and
-maintains the CI, packaging and validation process described in this document.
-RDP Link is also released as open source under the MIT license, so you can fork,
-audit, self-host and redistribute it under the terms in [`LICENSE`](LICENSE).
+RDP Link is a personal side project by
+[Tarun Mahajan](https://github.com/MahajanTarun). It is free and open source
+under the MIT License, so you can fork, audit, self-host and redistribute it
+under the terms in [`LICENSE`](LICENSE). For help, bugs and ideas, open an
+[issue](https://github.com/MahajanTarun/RDP-Link/issues).
 
 ## Table of contents
 
 - [See it in action](#see-it-in-action)
 - [Where it can be used](#where-it-can-be-used)
-- [Built by Eminent AI Labs](#built-by-eminent-ai-labs)
-- [Downloads](#downloads-v021)
+- [About the project](#about-the-project)
+- [Downloads](#downloads-v022)
 - [Features](#features)
 - [How it works](#how-it-works)
 - [Quick start](#quick-start)
@@ -139,7 +145,7 @@ audit, self-host and redistribute it under the terms in [`LICENSE`](LICENSE).
 - [License & disclaimer](#license--disclaimer)
 - [Acknowledgements](#acknowledgements)
 
-## Downloads (v0.2.1)
+## Downloads (v0.2.2)
 
 Pick your operating system. Every file below is stored in the
 [`releases/`](releases/) folder of this repository, so the links work directly
@@ -156,9 +162,10 @@ from GitHub — download, install, connect.
 | **Android** 10+ (API 29+) | [`RDPLink-android-release.apk`](releases/RDPLink-android-release.apk) · 50 MB | Sideload the APK (allow "Install unknown apps" for your file manager). |
 | **Android** (Play upload) | [`RDPLink-android-release.aab`](releases/RDPLink-android-release.aab) · 20 MB | Upload bundle for Google Play. |
 
-> **Upgrading Android from 0.2.0.** The earlier APK was signed with a debug key,
-> so Android refuses to install this release-signed one over it. Uninstall the
-> old app first; its ID, password and settings are lost.
+> **Upgrading from 0.2.1 or older.** On Android the app has a new ID and signing
+> key, so it installs beside the old one. Uninstall the old app first; you get a
+> new RDP Link ID and password. On macOS, allow Screen Recording and
+> Accessibility again, and re-enter any saved connection passwords.
 
 Every desktop package includes the **headless `rdp-link` CLI** and the
 `office-rdp` agent — share, connect, capture a screenshot, read the clipboard or
@@ -180,7 +187,7 @@ shasum -a 256 -c SHA256SUMS        # macOS / Linux
 ```
 
 <details>
-<summary>SHA-256 checksums for 0.2.1</summary>
+<summary>SHA-256 checksums for 0.2.2</summary>
 
 ```text
 4094fa36600f63acb23473b3f25b0f9893bb05e5833ff0317021bbee28317aef  LICENSE
@@ -204,7 +211,7 @@ d2cdfd6993d52ad338edc9052c40745c5235c6ee9e01819fe52392be3d0f944d  rdplink-linux-
 | macOS | Self-signed | `codesign --verify --strict` passes on the `.app`; DMG checksum verifies. Developer ID signing and notarization need an Apple account. |
 | Windows | Not signed | Authenticode requires a Windows code-signing certificate; the CI pipeline signs automatically when `WINDOWS_CERT_BASE64` is configured. |
 | Linux | Not signed | `.deb` packages are built reproducibly by `packaging/build-linux-deb.sh`; distro repository signing is out of scope. |
-| Android | Release-signed | `CN=Office RDP, O=Eminent AI Labs, C=US`, SHA-256 `de7382e435ec0bddca7cb82ac456f9a316df83cfba56a7562124effbd4bc9283`. |
+| Android | Release-signed | `CN=Tarun Mahajan, O=RDP Link, C=IN`, SHA-256 `dfd037cf23a62817febac678353083716b968383395ad43695fdc62035ca216d`. |
 
 RDP Link itself has **no telemetry, no analytics and no cloud account**. It only
 talks to the rendezvous server you configure (if any). See
@@ -307,6 +314,13 @@ rdp-link --share --port 8088                     # host, no GUI
 rdp-link --connect HOST:8088 --password-file FILE --probe
 rdp-link --connect HOST:8088 --save-frame shot.jpg
 ```
+
+On a phone, turn it sideways for a larger picture. Pinch to zoom, and drag two
+fingers to look around the zoomed screen. With the whole screen in view, the
+same two-finger drag scrolls the remote page. Under **More**, choose whether a
+tap clicks where you touch or moves a cursor like a touchpad.
+
+To work on several computers, open each one in its own browser tab.
 
 ### 3. Connect over the internet (optional)
 
@@ -710,7 +724,7 @@ RDP-Link/
 ├── android/               Kotlin host service, viewer, accessibility input
 ├── macos/                 TCC permission helper (Swift)
 ├── packaging/             macOS, Linux, Windows, Android build scripts
-├── releases/              downloadable 0.2.1 artifacts + SHA256SUMS
+├── releases/              downloadable 0.2.2 artifacts + SHA256SUMS
 ├── tools/relay-monitor/   lightweight VPS telemetry dashboard
 ├── docs/                  security, setup, testing, validation, ADRs
 └── scripts/               test-all, security-scan, asset sync, probes
@@ -799,7 +813,7 @@ texts that must accompany a binary distribution.
   Tesseract. They are optional, user-installed programs invoked as separate
   processes, so their licenses do not extend to RDP Link.
 - **Original assets:** the RDP Link name, logo, app icons and UI are owned by
-  Eminent AI Labs Pvt. Ltd. No third-party fonts, icon packs or UI framework
+  Tarun Mahajan No third-party fonts, icon packs or UI framework
   code (including Ant Design) are shipped.
 - **Redistribution:** keep [`LICENSE`](LICENSE) and
   [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) with every copy. The
@@ -843,12 +857,12 @@ RDP Link is released under the **MIT License** — free to use, copy, modify,
 merge, publish, distribute, sublicense and sell, for personal or commercial
 work, provided the copyright notice and permission notice are retained.
 
-Copyright © 2026 **Eminent AI Labs Pvt. Ltd.** and RDP Link contributors.
+Copyright © 2026 **Tarun Mahajan** and RDP Link contributors.
 
 See [`LICENSE`](LICENSE) for the full text.
 
 ```text
-MIT License — Copyright (c) 2026 Eminent AI Labs Pvt. Ltd. and RDP Link contributors
+MIT License — Copyright (c) 2026 Tarun Mahajan and RDP Link contributors
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
@@ -894,7 +908,7 @@ Link monitor mark are original project assets covered by the same MIT license.
 
 <p align="center">
   <sub>
-    © 2026 <a href="https://www.eminentailabs.com">Eminent AI Labs Pvt. Ltd.</a> —
+    © 2026 <a href="https://github.com/MahajanTarun">Tarun Mahajan</a> —
     RDP Link is an independent project. Microsoft, Windows and Remote Desktop
     are trademarks of Microsoft Corporation. Android is a trademark of Google LLC.
     macOS is a trademark of Apple Inc. Ant Design is a trademark of Ant Group.

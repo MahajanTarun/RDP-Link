@@ -126,11 +126,8 @@ def _macos_items():
                            None if not blocked else (lambda: _mac_firewall(agent))))
     # Background host at login. The agent writes this LaunchAgent itself
     # (office-rdp --install-service).
-    plists = [
-        os.path.expanduser("~/Library/LaunchAgents/com.eminentailabs.officerdp.plist"),
-        os.path.expanduser("~/Library/LaunchAgents/com.eminentailabs.rdplink.host.plist"),
-    ]
-    installed = any(os.path.exists(path) for path in plists)
+    installed = os.path.exists(os.path.expanduser(
+        "~/Library/LaunchAgents/io.github.mahajantarun.rdplink.plist"))
     items.append(_item("service", "Start host at login",
                        "ok" if installed else "warn",
                        "Installed" if installed else "Not installed",

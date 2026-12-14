@@ -17,9 +17,9 @@ build_deb() {
   mkdir -p "$art/DEBIAN" "$art/usr/bin" "$art/usr/share/applications"
   cat > "$art/DEBIAN/control" <<PCONTROL
 Package: office-rdp
-Version: 0.2.1
+Version: 0.2.2
 Architecture: ${arch}
-Maintainer: Eminent AI Labs Pvt. Ltd. <support@eminentailabs.com>
+Maintainer: Tarun Mahajan <MahajanTarun@users.noreply.github.com>
 Description: Cross-platform desktop sharing agent and viewer
 Depends: libc6, libx11-6, libxext6, libxrandr2, libxinerama1, libxcursor1, libxi6, libxtst6
 Recommends: ffmpeg, v4l2loopback-dkms, usbip
@@ -51,7 +51,7 @@ PPOSTINST
 RDP Link for Linux
 ====================
 
-Developed by Eminent AI Labs Pvt. Ltd. — https://www.eminentailabs.com
+Developed by Tarun Mahajan — https://github.com/MahajanTarun/RDP-Link
 Licensed under the MIT License; see /usr/share/doc/office-rdp/LICENSE and
 /usr/share/doc/office-rdp/THIRD_PARTY_NOTICES.md.
 

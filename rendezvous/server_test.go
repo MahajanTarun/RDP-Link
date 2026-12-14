@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eminentailabs/office-rdp/core/peerauth"
+	"github.com/MahajanTarun/RDP-Link/core/peerauth"
 )
 
 type testPeer struct {

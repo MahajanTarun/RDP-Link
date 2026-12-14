@@ -9,8 +9,8 @@
 ; payload through the generated optional-launcher.nsh include.
 
 !define APPNAME   "RDP Link"
-!define COMPANY   "Eminent AI Labs"
-!define VERSION   "0.2.1"
+!define COMPANY   "Tarun Mahajan"
+!define VERSION   "0.2.2"
 !define REGKEY    "Software\Microsoft\Windows\CurrentVersion\Uninstall\OfficeRDP"
 !define UNINSTALLER "$INSTDIR\uninstall.exe"
 !define DIST      "../../dist/windows"
@@ -23,7 +23,7 @@ RequestExecutionLevel admin
 Unicode true
 SetCompressor /SOLID lzma
 
-VIProductVersion "0.2.1.0"
+VIProductVersion "0.2.2.0"
 VIAddVersionKey "ProductName"     "${APPNAME}"
 VIAddVersionKey "CompanyName"     "${COMPANY}"
 VIAddVersionKey "FileDescription" "RDP Link installer"

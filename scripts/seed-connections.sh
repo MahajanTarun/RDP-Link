@@ -72,7 +72,7 @@ fi
 if command -v adb >/dev/null 2>&1; then
   serial_args=()
   [[ -n "$ANDROID_SERIAL" ]] && serial_args=(-s "$ANDROID_SERIAL")
-  adb "${serial_args[@]}" shell am start -n com.eminentailabs.officerdp/.MainActivity \
+  adb "${serial_args[@]}" shell am start -n io.github.mahajantarun.rdplink/.MainActivity \
     --es seed "$MAC,$LINUX" >/dev/null 2>&1 \
     && echo "seeded Android recents" || echo "warning: could not seed Android"
 fi

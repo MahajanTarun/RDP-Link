@@ -99,7 +99,12 @@ fi
 echo "==> Create DMG"
 DMG="$DIST/RDPLink-macos.dmg"
 rm -f "$DMG"
-hdiutil create -volname "RDP Link" -srcfolder "$APP_DST" -ov -format UDZO "$DMG"
+# Spotlight can hold the new app bundle for a moment ("Resource busy").
+for try in 1 2 3 4 5; do
+  hdiutil create -volname "RDP Link" -srcfolder "$APP_DST" -ov -format UDZO "$DMG" && break
+  [[ $try == 5 ]] && exit 1
+  sleep 10
+done
 echo "Built: $DMG"
 
 if [[ -n "${APPLE_ID:-}" && -n "${APPLE_APP_SPECIFIC_PASSWORD:-}" && -n "${APPLE_TEAM_ID:-}" ]]; then

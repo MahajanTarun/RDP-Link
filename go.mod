@@ -1,4 +1,4 @@
-module github.com/eminentailabs/office-rdp
+module github.com/MahajanTarun/RDP-Link
 
 go 1.26.0
 

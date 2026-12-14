@@ -1,6 +1,6 @@
 # Releasing RDP Link
 
-Version is `0.2.1` in:
+Version is `0.2.2` in:
 
 - `cmd/office-rdp/main.go` (`--version`)
 - `app/rdp_manager/__init__.py` (`__version__`) and `app/pyproject.toml` (`version`)
@@ -45,7 +45,7 @@ OFFICERDP_KEY_PASSWORD
 ```
 
 This machine keeps a local release key at
-`~/.config/officerdp/officerdp-release.keystore` with the matching variables
+`~/.config/officerdp/rdplink-release.keystore` with the matching variables
 in `~/.config/officerdp/android-signing.env` (both `0600`, never committed).
 
 ```sh

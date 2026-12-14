@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"sync"
 
-	"github.com/eminentailabs/office-rdp/core/identity"
-	"github.com/eminentailabs/office-rdp/core/peerauth"
-	"github.com/eminentailabs/office-rdp/core/relay"
+	"github.com/MahajanTarun/RDP-Link/core/identity"
+	"github.com/MahajanTarun/RDP-Link/core/peerauth"
+	"github.com/MahajanTarun/RDP-Link/core/relay"
 )
 
 // Relay is a running outbound tunnel to the rendezvous server. Keeping the

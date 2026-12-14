@@ -53,7 +53,7 @@ app = BUNDLE(
     coll,
     name='RDP Link.app',
     icon='assets/icon.icns',
-    bundle_identifier='com.eminentailabs.rdplink',
+    bundle_identifier='io.github.mahajantarun.rdplink',
     version=APP_VERSION,
     info_plist={
         'CFBundleDisplayName': 'RDP Link',
@@ -62,7 +62,7 @@ app = BUNDLE(
         'LSMinimumSystemVersion': '12.0',
         'LSApplicationCategoryType': 'public.app-category.utilities',
         'NSHighResolutionCapable': True,
-        'NSHumanReadableCopyright': 'Copyright (c) Eminent AI Labs Pvt. Ltd. MIT License.',
+        'NSHumanReadableCopyright': 'Copyright (c) Tarun Mahajan. MIT License.',
         # macOS refuses (or kills) access to these without a usage string.
         'NSCameraUsageDescription':
             'RDP Link sends this camera to the remote computer when you turn on camera sharing.',

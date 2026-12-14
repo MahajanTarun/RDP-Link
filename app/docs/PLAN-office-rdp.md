@@ -785,7 +785,7 @@ major regression vs. current RDP Link for daily work. See §18 gates.
    Data-residency requirements? (Determines relay routing.)
 3. **Unattended access policy** — org default? Need SSO (OIDC) in v1 or can it wait to Phase 2?
 4. **Compliance** — any requirement for session audit export / retention in the office?
-5. **Branding** — keep `RDP Link` name or rename to `RDP Link` / `Office Link`? Keep `com.eminentailabs.rdplink` bundle id or migrate?
+5. **Branding** — keep `RDP Link` name or rename to `RDP Link` / `Office Link`? Keep `io.github.mahajantarun.rdplink` bundle id or migrate?
 
 ---
 
@@ -968,8 +968,8 @@ office-rdp/                          # repo root (rename from UbuntuRDPManagerAp
 └── Cargo.toml / go.mod / pyproject.toml
 ```
 
-Package name transition: keep `rdp-link` CLI alias + `com.eminentailabs.rdplink`
-bundle ID for compat; new primary is `office-rdp` / `com.eminentailabs.officerdp`.
+Package name transition: keep `rdp-link` CLI alias + `io.github.mahajantarun.rdplink`
+bundle ID for compat; new primary is `office-rdp` / `io.github.mahajantarun.rdplink`.
 Old paths auto-migrate like `paths.py:45` `migrate_legacy()` already does.
 
 ---

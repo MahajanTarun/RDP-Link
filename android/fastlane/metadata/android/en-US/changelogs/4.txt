@@ -1,0 +1,3 @@
+Fixed a crash when sharing was stopped, and viewer requests failing after a refused one.
+New app ID and signing key: uninstall the earlier RDP Link first.
+Pinch to zoom the remote screen, and drag two fingers to look around it.

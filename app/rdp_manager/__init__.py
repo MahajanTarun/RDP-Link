@@ -6,11 +6,11 @@ Design principles:
 - FreeRDP is the engine; this app is a thin, fast launcher around it
 """
 
-__version__ = "0.2.1"
+__version__ = "0.2.2"
 APP_NAME = "RDP Link"
-BUNDLE_ID = "com.eminentailabs.rdplink"
+BUNDLE_ID = "io.github.mahajantarun.rdplink"
 
 # Keychain/secret service name. Deliberately unchanged from the app's
 # "Ubuntu RDP Manager" days so existing users' saved passwords keep working
 # after the rename. Invisible to users; see docs/SECURITY.md.
-SECRET_SERVICE = "com.eminentailabs.UbuntuRDPManager"
+SECRET_SERVICE = "io.github.mahajantarun.rdplink.passwords"

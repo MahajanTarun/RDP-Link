@@ -21,7 +21,7 @@ mods="$(
     CGO_ENABLED=1 GOOS="$1" GOARCH="$2" \
       go list -deps -f '{{if .Module}}{{.Module.Path}}{{end}}' \
       ./cmd/office-rdp ./cmd/rendezvous ./mobile 2>/dev/null || true
-  done | sort -u | grep -v '^$' | grep -v '^github.com/eminentailabs/office-rdp$'
+  done | sort -u | grep -v '^$' | grep -v '^github.com/MahajanTarun/RDP-Link$'
 )"
 
 fail=0

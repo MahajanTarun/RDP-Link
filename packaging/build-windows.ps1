@@ -34,6 +34,15 @@ $env:GOARCH = "amd64"
 if (Get-Command gcc -ErrorAction SilentlyContinue) {
     $env:CGO_ENABLED = "1"
     $env:CGO_LDFLAGS = "-static-libgcc -static-libstdc++ -static"
+    # A dependency links -lssp. Newer MinGW builds have no separate libssp
+    # (its functions moved into the runtime), so give the linker an empty one.
+    $ssp = & gcc -print-file-name=libssp.a
+    if ($ssp -eq "libssp.a") {
+        $sspDir = Join-Path ([IO.Path]::GetTempPath()) "rdplink-ssp"
+        New-Item -ItemType Directory -Force $sspDir | Out-Null
+        & ar rc (Join-Path $sspDir "libssp.a")
+        $env:CGO_LDFLAGS += " -L$($sspDir -replace '\\','/')"
+    }
 } else {
     Write-Warning "No gcc found: building office-rdp.exe without screen capture."
     $env:CGO_ENABLED = "0"

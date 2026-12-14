@@ -6,7 +6,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/eminentailabs/office-rdp/rendezvous"
+	"github.com/MahajanTarun/RDP-Link/rendezvous"
 )
 
 func main() {

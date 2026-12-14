@@ -78,7 +78,8 @@
   tabs($('#demoTabs'), (b) => {
     $$('#demo video').forEach((v) => v.pause());
     const v = $('#' + b.getAttribute('aria-controls') + ' video');
-    v.currentTime = 0; play(v);
+    v.currentTime = 0;
+    v.play().catch(() => {});   // the visitor asked for it, so sound is fine
   });
 
   const wire = $('#wire');
@@ -95,13 +96,12 @@
   const os = /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Linux|X11/.test(ua) ? 'Linux' : 'Mac';
   osShow($('#tab' + os));
 
-  /* Videos play only while visible. */
+  /* The silent clip plays only while visible. Stories wait for the visitor. */
   const seen = new IntersectionObserver((all) => all.forEach((x) => {
     if (x.isIntersecting) play(x.target); else x.target.pause();
   }), { threshold: 0.35 });
   $$('video').forEach((v) => {
-    if (still) v.controls = true;
-    seen.observe(v);
+    if (v.muted) { if (still) v.controls = true; seen.observe(v); }
     v.addEventListener('play', () => track('demo_play', { clip: v.dataset.clip }), { once: true });
   });
 

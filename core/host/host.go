@@ -28,8 +28,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/eminentailabs/office-rdp/core/clipboard"
-	"github.com/eminentailabs/office-rdp/core/input"
+	"github.com/MahajanTarun/RDP-Link/core/clipboard"
+	"github.com/MahajanTarun/RDP-Link/core/input"
 	"github.com/pion/mediadevices"
 	_ "github.com/pion/mediadevices/pkg/driver/screen"
 )
@@ -1029,7 +1029,6 @@ func (a *Agent) Serve() error {
 			listeners[i] = tls.NewListener(ln, cfg)
 		}
 	}
-	// #nosec G102 -- the host is intentionally reachable on the local network.
 	errCh := make(chan error, len(listeners))
 	for _, ln := range listeners {
 		go func(l net.Listener) { errCh <- server.Serve(l) }(ln)
@@ -1099,6 +1098,7 @@ func (a *Agent) listen() ([]net.Listener, error) {
 		}
 		return []net.Listener{ln}, nil
 	}
+	// #nosec G102 -- the host is intentionally reachable on the local network.
 	ln4, err := net.Listen("tcp4", "0.0.0.0:"+port)
 	if err != nil {
 		return nil, err
@@ -1108,6 +1108,7 @@ func (a *Agent) listen() ([]net.Listener, error) {
 	// dual-stack socket, and macOS 26 completes the TCP handshake for LAN
 	// IPv4 clients on that socket without ever delivering them to accept().
 	// Two explicit sockets (tcp4 + tcp6 with IPV6_V6ONLY) work everywhere.
+	// #nosec G102 -- the host is intentionally reachable on the local network.
 	if ln6, err := net.Listen("tcp6", "[::]:"+port); err == nil {
 		listeners = append(listeners, ln6)
 	}

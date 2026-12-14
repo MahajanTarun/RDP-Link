@@ -49,7 +49,7 @@ cat > "$DIST/README.txt" <<'EOF'
 RDP Link for Windows
 ======================
 
-Developed by Eminent AI Labs Pvt. Ltd. — https://www.eminentailabs.com
+Developed by Tarun Mahajan — https://github.com/MahajanTarun/RDP-Link
 Licensed under the MIT License (see LICENSE). Third-party notices are in
 THIRD_PARTY_NOTICES.md.
 

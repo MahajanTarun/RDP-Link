@@ -16,7 +16,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/eminentailabs/office-rdp/core/peerauth"
+	"github.com/MahajanTarun/RDP-Link/core/peerauth"
 	"github.com/gorilla/websocket"
 )
 

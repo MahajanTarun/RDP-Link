@@ -1,4 +1,4 @@
-package com.eminentailabs.officerdp
+package io.github.mahajantarun.rdplink
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -42,11 +42,11 @@ import java.util.zip.CRC32
 
 class HostService : Service() {
     companion object {
-        const val ACTION_STOP = "com.eminentailabs.officerdp.STOP"
+        const val ACTION_STOP = "io.github.mahajantarun.rdplink.STOP"
         const val EXTRA_PORT = "port"
         const val DEFAULT_PORT = 8088
         const val PASSWORD_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
-        const val VERSION = "0.2.1"
+        const val VERSION = "0.2.2"
         const val SESSION_COOKIE = "rdplink_sid"
         // Ignored request bodies up to this size are skipped, larger ones end
         // the connection.
