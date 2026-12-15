@@ -6,7 +6,7 @@ Design principles:
 - FreeRDP is the engine; this app is a thin, fast launcher around it
 """
 
-__version__ = "0.3.0"
+__version__ = "0.3.1"
 APP_NAME = "Remote Setu"
 BUNDLE_ID = "io.github.mahajantarun.rdplink"
 
