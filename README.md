@@ -149,9 +149,10 @@ under the terms in [`LICENSE`](LICENSE). For help, bugs and ideas, open an
 - [License & disclaimer](#license--disclaimer)
 - [Acknowledgements](#acknowledgements)
 
-## Downloads (v0.3.0)
+## Downloads (v0.3.0, macOS 0.3.1)
 
-Pick your operating system. Every file below is stored in the
+Pick your operating system. The macOS packages are 0.3.1, which keeps
+connection passwords saved by 0.2.1 and older; the others are 0.3.0. Every file below is stored in the
 [`releases/`](releases/) folder of this repository, so the links work directly
 from GitHub — download, install, connect.
 
@@ -169,7 +170,7 @@ from GitHub — download, install, connect.
 > **Upgrading from 0.2.1 or older.** On Android the app has a new ID and signing
 > key, so it installs beside the old one. Uninstall the old app first; you get a
 > new Remote Setu ID and password. On macOS, allow Screen Recording and
-> Accessibility again, and re-enter any saved connection passwords.
+> Accessibility again. Saved connection passwords carry over from 0.3.1 on.
 
 Every desktop package includes the **headless `rdp-link` CLI** and the
 `office-rdp` agent — share, connect, capture a screenshot, read the clipboard or
@@ -191,14 +192,14 @@ shasum -a 256 -c SHA256SUMS        # macOS / Linux
 ```
 
 <details>
-<summary>SHA-256 checksums for 0.3.0</summary>
+<summary>SHA-256 checksums (macOS 0.3.1, others 0.3.0)</summary>
 
 ```text
 773c9e3116cb942882cf1f91a65c0da2626fb1e9405f790ff5863ad2c4a350a6  LICENSE
 2146d7eded42aec4e80ce0e105fb7551db7e98b1a8bbd687ccb519a052b6c82c  RDPLink-android-release.aab
 e00e4c74203169bd8e393ff6360933c6a49a1c8e3fffa5a82ac829de34cd5453  RDPLink-android-release.apk
-e547adb9233c4c12482b7ecf6e65f945ad6a305141a205668ece70a80ca3223c  RDPLink-installer.pkg
-03a71a2c5fac5eccb37a43239990eb8d7734b4dfac5771ad502c994b7660a185  RDPLink-macos.dmg
+e765439268ca88238d4093a6dd278efff25cd086a40bfdbf58229167c3139a21  RDPLink-installer.pkg
+67f623b0cef4e9a8d8856f5790e7dc38ae755d7172120f11e031297daee1c36e  RDPLink-macos.dmg
 00218f494426b5d37aac89c58846ff630e7dceb372b8e1fe8d50f0772d5485e6  RDPLink-setup.exe
 3dce1a6b8444ae32586bf6c33b96468d53ef0200a6f900bac5987c94ee3f5f81  THIRD_PARTY_NOTICES.md
 0efe85f030e3bd08bc449eb2e2c49ec2a08183595ec4699f03fe4addb82b048f  rdplink-linux-amd64.deb
@@ -785,7 +786,7 @@ Remote-Setu/
 ├── android/               Kotlin host service, viewer, accessibility input
 ├── macos/                 TCC permission helper (Swift)
 ├── packaging/             macOS, Linux, Windows, Android build scripts
-├── releases/              downloadable 0.3.0 artifacts + SHA256SUMS
+├── releases/              downloadable 0.3.0/0.3.1 artifacts + SHA256SUMS
 ├── tools/relay-monitor/   lightweight VPS telemetry dashboard
 ├── docs/                  security, setup, testing, validation, ADRs
 └── scripts/               test-all, security-scan, asset sync, probes
