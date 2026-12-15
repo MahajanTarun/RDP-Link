@@ -1,6 +1,8 @@
 """End-to-end connect() flow tests — the path the Connect button runs."""
 
+import os
 import subprocess
+import sys
 
 import pytest
 
@@ -8,7 +10,18 @@ from rdp_manager import bridges as bridges_mod
 from rdp_manager import connection as conn_mod
 from rdp_manager.connection import ConnectionController
 
-EXE = "/bin/sleep"          # stand-in for sdl-freerdp (stays alive)
+EXE = "/bin/sleep"          # replaced per test by the fake_freerdp fixture
+
+
+@pytest.fixture(autouse=True)
+def fake_freerdp(tmp_path, monkeypatch):
+    """A stand-in for sdl-freerdp that ignores FreeRDP's options and stays alive.
+    (/bin/sleep alone exits at once on macOS when given /v:... arguments.)"""
+    exe = tmp_path / "fake-freerdp"
+    exe.write_text(f"#!{sys.executable}\nimport time\ntime.sleep(30)\n")
+    os.chmod(exe, 0o755)
+    monkeypatch.setattr(sys.modules[__name__], "EXE", str(exe))
+    return str(exe)
 
 
 class FakeRoot:
