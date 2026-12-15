@@ -11,9 +11,9 @@
 set -euo pipefail
 
 MAC="${1:-192.168.1.14:8088}"
-LINUX="${2:-192.168.1.13:8088}"
+LINUX="${2:-192.168.1.20:8088}"
 ANDROID="${3:-}"
-LINUX_SSH="${LINUX_SSH:-tarun@MCITLPTP810.local}"
+LINUX_SSH="${LINUX_SSH:-user@office-pc.local}"
 ANDROID_SERIAL="${ANDROID_SERIAL:-}"
 
 if [[ -z "$ANDROID" ]] && command -v adb >/dev/null 2>&1; then

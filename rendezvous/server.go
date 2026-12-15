@@ -20,7 +20,7 @@ import (
 	"github.com/gorilla/websocket"
 )
 
-// normalizeID makes "033 976 933" and "033976933" the same peer.
+// normalizeID makes "123 456 789" and "123456789" the same peer.
 func normalizeID(id string) string { return strings.ReplaceAll(id, " ", "") }
 
 type PeerInfo struct {

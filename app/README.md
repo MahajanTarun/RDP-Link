@@ -153,7 +153,7 @@ rdp-link --connect HOST --click 640,400 --type "hello"
 rdp-link --connect 123456789 --rendezvous https://relay.example.com
 rdp-link --doctor | --displays | --peers
 rdp-link --list                      # legacy FreeRDP profiles
-rdp-link --connect-profile "MolCon Wired"
+rdp-link --connect-profile "Office PC (cable)"
 rdp-link --version
 ```
 

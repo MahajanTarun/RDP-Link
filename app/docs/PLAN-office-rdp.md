@@ -201,7 +201,7 @@
 Three deploy shapes:
 
 - **Zero-infra LAN** — no rendezvous needed; mDNS (`.local`) + direct ICE.
-  This is the default for office LAN and matches `mcitlptp810.local` usage today.
+  This is the default for office LAN and matches `office-pc.local` usage today.
 - **With org rendezvous** — lightweight Go/Rust service holding registry,
   STUN/TURN, and optional TURN relay. Teams run one per site or in cloud.
   Open-source; single binary + Docker.
@@ -258,17 +258,17 @@ Three deploy shapes:
 
 ## 5. Network & connectivity design (LAN/WAN, NAT traversal)
 
-### 5.1 Discovery & addressing (the `mcitlptp810.local` story)
+### 5.1 Discovery & addressing (the `office-pc.local` story)
 
-Today the app stores `host=mcitlptp810.local` or `192.168.99.2` literally.
+Today the app stores `host=office-pc.local` or `192.168.50.2` literally.
 Keep all three forms, add one more:
 
 | Addr form | Example | How it resolves |
 |---|---|---|
 | `peerId` | `483 902 471` | Rendezvous registry → ICE candidates |
-| `alias.local` | `mcitlptp810.local` | mDNS (Avahi/Bonjour) → LAN IP |
-| Hostname / mDNS | `mcitlptp810` | DNS/mDNS |
-| Raw IP | `192.168.99.2:3389` | Direct (compat profile) |
+| `alias.local` | `office-pc.local` | mDNS (Avahi/Bonjour) → LAN IP |
+| Hostname / mDNS | `office-pc` | DNS/mDNS |
+| Raw IP | `192.168.50.2:3389` | Direct (compat profile) |
 
 The current `profiles.json` `host` field becomes `target` (string) plus a
 discriminated `targetKind: "peerId" | "mdns" | "ip" | "legacyRdp"` so old
@@ -323,7 +323,7 @@ profiles deserialize unchanged.
 - **Peer ID:** 9-digit numeric derived from public-key fingerprint
   (deterministic, collision-checked against registry). Spaced `XXX XXX XXX` for
   dictation. This is the AnyDesk-like number the brief asks for.
-- **Alias:** user-chosen short name (`mcitlptp810`) published via mDNS + registry
+- **Alias:** user-chosen short name (`office-pc`) published via mDNS + registry
   (unique per org when using rendezvous).
 
 ### 6.2 Pairing modes
@@ -617,8 +617,8 @@ settings.json  (new — global: hostEnabled, alias, rendezvousUrl, policy)
 ```json
 {
   "peerId": "483 902 471",
-  "alias": "mcitlptp810",
-  "displayName": "Tarun — MolCon Wired",
+  "alias": "office-pc",
+  "displayName": "Office PC (cable)",
   "targetKind": "peerId",
   "rawTarget": "483 902 471",
   "pairing": { "state": "paired|pending|blocked", "certFp": "…" },
@@ -648,7 +648,7 @@ Reuse `secrets.py` (`secrets.py:80` `store_set` + `hex:` + multi-backend) for:
 Keep the current table (`ui/app.py:110` columns `name|target|routing|state`) but:
 
 - Row = union of legacy RDP profiles + paired peers (badged `RDP` vs `Office`).
-- New header: "My ID: `483 902 471`  ·  `mcitlptp810.local`  [Copy]" — one click.
+- New header: "My ID: `483 902 471`  ·  `office-pc.local`  [Copy]" — one click.
 - Status: `● Connected (guest has input)` / `○ Idle` / `⇄ Connecting…` + RTT.
 - Device chips stay (`bridges.py:215` `device_chips()` parity: 🎥 🎤) plus
   `🔴 Live` when hosting.
@@ -898,7 +898,7 @@ These are budgets, not guarantees — tune quality ladder to stay within them.
 
 ### 21.2 IDs & naming
 
-- `mcitlptp810.local` / `192.168.99.2` strings in old profiles keep resolving;
+- `office-pc.local` / `192.168.50.2` strings in old profiles keep resolving;
   they gain an "Upgrade to Peer ID?" helper but are never auto-rewritten
   (avoids surprising firewall/policy).
 

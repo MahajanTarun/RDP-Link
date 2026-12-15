@@ -354,7 +354,7 @@ Any of these works, and you can have more than one at the same time:
 - **Wi-Fi or Ethernet** on the same router. One device can be on Wi-Fi and the
   other on a cable.
 - **A network cable straight between two computers**, with no router. Give each
-  side a fixed address such as `192.168.99.1` and `192.168.99.2`. This usually
+  side a fixed address such as `192.168.50.1` and `192.168.50.2`. This usually
   has the lowest delay.
 
 A device announces itself on every connection it has. Guest Wi-Fi networks

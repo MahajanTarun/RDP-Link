@@ -56,14 +56,14 @@ Then in the app: edit the profile → set **Port** to `3390`. Everything else
 (device routing, saved password) is per-profile and unaffected.
 
 > Check whether the profile's *host* is the same machine first! In our case
-> `MolCon Wired` = `192.168.99.2:3390` (wired link) and
-> `MolCon Wifi LAN` = `mcitlptp810.local` → `192.168.1.12` — different
+> `Office PC (cable)` = `192.168.50.2:3390` (wired link) and
+> `Office PC (Wi-Fi)` = `office-pc.local` → `192.168.1.20` — different
 > addresses, need to be the same box.
 
 ## Setting up a same-screen listener from scratch
 
 (Try this only if `--check`/your admin confirms no console listener exists
-yet. On our MolCon box it already exists — don't duplicate it.)
+yet. On our test PC it already exists — don't duplicate it.)
 
 ```sh
 # 1. Console VNC bridge (runs on the host, mirrors the physical display)

@@ -95,7 +95,7 @@ permission prompt (first use only) is the OS's, not ours.
 
 ```sh
 rdp-link --list                       # profiles + state
-rdp-link --connect "MolCon Wired"     # headless connect
+rdp-link --connect "Office PC (cable)"     # headless connect
 tail -f "$HOME/Library/Application Support/RDP Link/logs/"session-*.log
 ```
 

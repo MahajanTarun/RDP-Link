@@ -97,7 +97,7 @@ func TestRunStopsWhenDone(t *testing.T) {
 	done := make(chan struct{})
 	client := &Client{
 		Rendezvous: "http://127.0.0.1:1",
-		PeerID:     "033976933",
+		PeerID:     "123456789",
 		LocalPort:  1,
 		Done:       done,
 	}

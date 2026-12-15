@@ -13,7 +13,7 @@ Last full pass: 2026-11-07 (version 0.2.1).
 | Device | Role in this pass | Details |
 | --- | --- | --- |
 | **Mac (this PC)** | Host, guest, build machine | macOS 27.2 (build 26B123), Apple silicon (arm64), 1512×982 logical desktop. Python 3.14.0 + Tk 8.6, Go 1.26.4. |
-| **Linux PC** | Host and guest | Lenovo V14 G2 ITL, Ubuntu 24.04.1 LTS, kernel 7.0.0-38, X11 session at 1366×768. Reached over LAN at `MCITLPTP810.local` (192.168.1.13) with SSH. |
+| **Linux PC** | Host and guest | Lenovo V14 G2 ITL, Ubuntu 24.04.1 LTS, kernel 7.0.0-38, X11 session at 1366×768. Reached over LAN at `office-pc.local` (192.168.1.20) with SSH. |
 | **Android phone** | Host and guest | Samsung SM-S711B, Android 16, 1080×2340. Connected over USB debugging (serial `RZCX91FNKRY`) and on the same Wi-Fi LAN. |
 | **Wine (macOS)** | Windows build + runtime validation | Wine Staging 11.21 in a dedicated prefix. Used to build and exercise the Windows launcher/agent where real Windows hardware is unavailable. |
 
@@ -197,12 +197,12 @@ office-rdp-rendezvous --listen :18080 --public-url http://192.168.1.14:18080
 office-rdp --host --port 18530 --password relay1 \
   --rendezvous http://192.168.1.14:18080
 
-curl -s 'http://192.168.1.14:18080/resolve?peerId=033976933'
-# {"relay":true,"url":"http://192.168.1.14:18080/t/033976933/",...}
+curl -s 'http://192.168.1.14:18080/resolve?peerId=123456789'
+# {"relay":true,"url":"http://192.168.1.14:18080/t/123456789/",...}
 
 curl -s -o f.jpg -w '%{http_code} %{size_download}\n' \
   -H "X-Office-Password: relay1" \
-  'http://192.168.1.14:18080/t/033976933/frame.jpg'
+  'http://192.168.1.14:18080/t/123456789/frame.jpg'
 ```
 
 TLS: add `--tls-cert/--tls-key` to the relay, `--relay-insecure` (or
@@ -294,10 +294,10 @@ works for allow-listed ports.
 ### 5.2 Linux PC (LAN + SSH)
 
 ```sh
-sshpass -p '…' ssh tarun@MCITLPTP810.local
-scp rdplink-linux-amd64.deb tarun@MCITLPTP810.local:~
-ssh tarun@MCITLPTP810.local 'echo … | sudo -S dpkg -i ~/officerdp-amd64.deb'
-ssh tarun@MCITLPTP810.local 'DISPLAY=:0 setsid office-rdp --host --port 8099 --password lintest'
+sshpass -p '…' ssh user@office-pc.local
+scp rdplink-linux-amd64.deb user@office-pc.local:~
+ssh user@office-pc.local 'echo … | sudo -S dpkg -i ~/officerdp-amd64.deb'
+ssh user@office-pc.local 'DISPLAY=:0 setsid office-rdp --host --port 8099 --password lintest'
 ```
 
 The host ran on the real X session (`:0`, 1366×768), not Xvfb. The viewer was
@@ -366,9 +366,9 @@ shellcheck              pass
 ### 6.3b Relay and Android parity (this pass)
 
 ```
-resolve → relay:true, url .../t/033976933/
-/t/033976933/ui            200
-/t/033976933/frame.jpg     200 26,603 bytes
+resolve → relay:true, url .../t/123456789/
+/t/123456789/ui            200
+/t/123456789/frame.jpg     200 26,603 bytes
 TLS variant (self-signed)  200 26,782 bytes
 Android guest through relay 1280×800 · 11 fps
 Android host clipboard     POST 204 → GET returns the text

@@ -26,12 +26,12 @@ rendezvous server, and guests reach it at
 
 ```sh
 # Plain HTTP (LAN/testing only)
-office-rdp-rendezvous --listen :8080 --public-url http://192.168.1.14:8080
+office-rdp-rendezvous --listen :8080 --public-url http://192.168.1.10:8080
 
 # With an admin token: the full registry (including the LAN addresses) is
 # only handed out to callers that know the token.
 RDPLINK_ADMIN_TOKEN=$(openssl rand -hex 16) \
-  office-rdp-rendezvous --listen :8080 --public-url http://192.168.1.14:8080
+  office-rdp-rendezvous --listen :8080 --public-url http://192.168.1.10:8080
 
 # TLS (required for WAN)
 office-rdp-rendezvous --listen :443 \
@@ -87,7 +87,7 @@ timestamp (five minute window) and a hash of the body.
 For a self-signed relay during testing:
 
 ```sh
-office-rdp ... --rendezvous https://192.168.1.14:8443 --relay-insecure
+office-rdp ... --rendezvous https://192.168.1.10:8443 --relay-insecure
 # or trust a private CA:
 office-rdp ... --rendezvous https://relay.local --relay-ca /path/ca.pem
 ```
@@ -102,7 +102,7 @@ the same panel (or leave the last one), and press Connect. The launcher:
 - uses the LAN address when reachable, otherwise the relay URL.
 
 **Browser / Android:** either paste the relay URL
-`https://relay.example.com/t/033976933/` (the trailing slash matters), or set
+`https://relay.example.com/t/123456789/` (the trailing slash matters), or set
 the rendezvous URL in Android's **Advanced settings** and enter the 9-digit ID;
 the app resolves it to the relay URL automatically. The Android host starts the
 same outbound relay tunnel as the desktop agent (through the gomobile-bound Go
@@ -136,23 +136,23 @@ releases the device. An abandoned stream can no longer stall the tunnel.
 
 ```sh
 # terminal 1 — relay
-office-rdp-rendezvous --listen :18080 --public-url http://192.168.1.14:18080
+office-rdp-rendezvous --listen :18080 --public-url http://192.168.1.10:18080
 
 # terminal 2 — host
 office-rdp --host --test-pattern --port 18530 --password relay1 \
-  --rendezvous http://192.168.1.14:18080
+  --rendezvous http://192.168.1.10:18080
 
 # terminal 3 — resolve + fetch through the relay
-curl -s 'http://192.168.1.14:18080/resolve?peerId=033976933'
+curl -s 'http://192.168.1.10:18080/resolve?peerId=123456789'
 curl -s -o f.jpg -w '%{http_code} %{size_download}\n' \
   -H "X-Office-Password: relay1" \
-  'http://192.168.1.14:18080/t/033976933/frame.jpg'
+  'http://192.168.1.10:18080/t/123456789/frame.jpg'
 
 # the browser flow: exchange the password for a session cookie
 curl -s -c jar.txt -X POST -H "X-Office-Password: relay1" \
   -H 'Content-Type: application/json' -d '{"password":"relay1"}' \
-  'http://192.168.1.14:18080/t/033976933/session'
-curl -s -b jar.txt -o f.jpg 'http://192.168.1.14:18080/t/033976933/frame.jpg'
+  'http://192.168.1.10:18080/t/123456789/session'
+curl -s -b jar.txt -o f.jpg 'http://192.168.1.10:18080/t/123456789/frame.jpg'
 ```
 
 TLS variant: add `--tls-cert/--tls-key` to the relay, `--relay-insecure` (or
@@ -192,7 +192,7 @@ reliably connect to `host:8088` because:
         Dynamic-IP world                 Stable relay
 ┌─────────────┐                    ┌──────────────────┐
 │  Host (Mac) │ ──outbound WS────► │ relay.example.com│ ◄── Guest (anywhere)
-│  (changes)  │   peerId=033…      │  /t/033976933/   │    uses peer ID
+│  (changes)  │   peerId=123…      │  /t/123456789/   │    uses peer ID
 └─────────────┘                    └──────────────────┘
 ```
 
@@ -209,15 +209,15 @@ reliably connect to `host:8088` because:
    office-rdp --host --port 8088 --password secret \
      --rendezvous https://relay.example.com
    ```
-   - Generates/loads its Ed25519 key → derives peer ID `033 976 933`.
+   - Generates/loads its Ed25519 key → derives peer ID `123 456 789`.
    - Registers the peer ID with the relay (request signed with the private key).
-   - Opens an outbound WebSocket tunnel `/tunnel?peerId=033976933`.
+   - Opens an outbound WebSocket tunnel `/tunnel?peerId=123456789`.
    - Reconnects with exponential backoff if the network drops or the IP changes.
 
 2. **Guest connects:**
-   - Enters the 9-digit peer ID (`033 976 933`) and the relay URL.
-   - Calls `GET /resolve?peerId=033976933` on the relay.
-   - Relay returns `{"relay":true,"url":"https://relay.example.com/t/033976933/"}`.
+   - Enters the 9-digit peer ID (`123 456 789`) and the relay URL.
+   - Calls `GET /resolve?peerId=123456789` on the relay.
+   - Relay returns `{"relay":true,"url":"https://relay.example.com/t/123456789/"}`.
    - Guest uses that URL for frames, input, clipboard, etc.
    - The relay proxies every request over the host's outbound tunnel.
 
@@ -257,7 +257,7 @@ relay server (`office-rdp-rendezvous`) on any machine with a stable address
 
 During validation of this release we used:
 
-- a **local relay** on `http://192.168.1.14:18080` for LAN-style WAN tests, and
+- a **local relay** on `http://192.168.1.10:18080` for LAN-style WAN tests, and
 - a **real public hop** via a Cloudflare quick tunnel
   (`https://…trycloudflare.com`) to exercise a true internet path.
 

@@ -54,23 +54,23 @@ The rendezvous now carries a reverse tunnel, so hosts behind NAT and dynamic
 IPs are reachable by peer ID:
 
 ```
-$ curl -s 'http://192.168.1.14:18080/resolve?peerId=033976933'
-{"peerId":"033976933", ..., "relay":true,
- "url":"http://192.168.1.14:18080/t/033976933/"}
+$ curl -s 'http://192.168.1.14:18080/resolve?peerId=123456789'
+{"peerId":"123456789", ..., "relay":true,
+ "url":"http://192.168.1.14:18080/t/123456789/"}
 
 $ curl -s -o f.jpg -w '%{http_code} %{size_download}\n' \
     -H "X-Office-Password: relay1" \
-    'http://192.168.1.14:18080/t/033976933/frame.jpg'
+    'http://192.168.1.14:18080/t/123456789/frame.jpg'
 200 26603
 
 # TLS relay
 $ curl -sk -o /dev/null -w '%{http_code}\n' \
     -H "X-Office-Password: relay2" \
-    'https://127.0.0.1:18443/t/033976933/frame.jpg'
+    'https://127.0.0.1:18443/t/123456789/frame.jpg'
 200
 ```
 
-The Android app resolved `033976933` through the relay and streamed
+The Android app resolved `123456789` through the relay and streamed
 `1280×800 · 11 fps`; the desktop/browser viewer does the same. See
 [`WAN.md`](WAN.md).
 
@@ -194,7 +194,7 @@ The follow-up review found six more issues; all are fixed and verified.
 | # | Finding | Fix | Evidence |
 | --- | --- | --- | --- |
 | 1 | **`sameOrigin` bypass on the device bridge**: the check lived in a local wrapper, so `/capabilities`, `/audio`, `/usb/*`, `/port/…` and `/session` skipped it | The check moved into `(*Agent).auth` and `(*Agent).handleSession`, which every endpoint uses | `TestDeviceBridgeRejectsCrossOrigin`, `TestSessionRejectsCrossOrigin`; live: `Origin: http://evil.example` → `403`, same-origin → `200` |
-| 2 | **Session cookie collision on the relay**: the host set `Path=/`, so two tunnelled hosts on one relay shared and overwrote one `rdplink_sid` cookie | The relay narrows the path to `Path=/t/<peerId>/` without touching the other attributes | `TestScopeSetCookie`; live: the relay returns `Path=/t/033976933/` and the browser guest still streams `1280×800 · 6 fps` |
+| 2 | **Session cookie collision on the relay**: the host set `Path=/`, so two tunnelled hosts on one relay shared and overwrote one `rdplink_sid` cookie | The relay narrows the path to `Path=/t/<peerId>/` without touching the other attributes | `TestScopeSetCookie`; live: the relay returns `Path=/t/123456789/` and the browser guest still streams `1280×800 · 6 fps` |
 | 3 | **Clipboard poll every 500 ms**: `StartClipboardSync` spawned a helper process twice a second on every platform (`powershell.exe` on Windows) even with no guest | The clipboard is read on demand in `GET /clipboard` and cached for 750 ms; Windows with cgo uses the Win32 clipboard through robotgo | `TestClipboardReadsAreCached`; live: a browser write reached the macOS clipboard and `GET /clipboard` returned it |
 | 4 | **Cancel/first-frame race** in the relay client: a cancel that arrived before the stream goroutine registered was lost, and the host kept the device open | The cancel function is registered before the goroutine starts; the reconnect loop and the background workers stop with the agent | `TestRunStopsWhenDone`; the streaming cancel test still passes |
 | 5 | **Wrong platform defaults**: `handleMicWS` never fell back to `ffmpeg`, and the camera used `avfoundation` on Linux/Windows | The player, the audio output (`audiotoolbox`/`pulse`/`waveout`) and the camera input (`v4l2`/`dshow`/`avfoundation`) follow the platform | `go build` for linux/darwin/windows; the device tests still pass |
@@ -225,13 +225,13 @@ SECURITY SCANS PASSED
 Linux host → macOS viewer:
 
 ```
-$ ssh tarun@MCITLPTP810.local
+$ ssh user@office-pc.local
 $ DISPLAY=:0 office-rdp --host --port 8099 --password lintest
-LAN:  http://192.168.1.13:8099/
-$ curl -s http://192.168.1.13:8099/info
-{"alias":"mcitlptp810","lanIp":"192.168.1.13","peerId":"388 300 819", ...}
+LAN:  http://192.168.1.20:8099/
+$ curl -s http://192.168.1.20:8099/info
+{"alias":"office-pc","lanIp":"192.168.1.20","peerId":"234 567 890", ...}
 $ curl -s -o f.jpg -w '%{http_code} %{size_download}\n' \
-    -H "X-Office-Password: lintest" 'http://192.168.1.13:8099/frame.jpg'
+    -H "X-Office-Password: lintest" 'http://192.168.1.20:8099/frame.jpg'
 200 92546
 ```
 
@@ -262,7 +262,7 @@ $ adb shell am start -n io.github.mahajantarun.rdplink/.MainActivity
 # Started sharing, chose "Share entire screen"
 $ adb forward tcp:18095 tcp:8095
 $ curl -s http://127.0.0.1:18095/info
-{"peerId":"950 270 362","alias":"Android","status":"online","port":8095,
+{"peerId":"345 678 901","alias":"Android","status":"online","port":8095,
  "version":"0.2.1","platform":"android"}
 $ curl -s -o a.jpg -w '%{http_code} %{size_download}\n' \
     -H "X-Office-Password: 768516" 'http://127.0.0.1:18095/frame.jpg'
@@ -353,10 +353,10 @@ live macOS host (`--host --test-pattern --port 18200`):
 ```
 $ rdp-link --help                 → full usage, tkinter not imported
 $ rdp-link --version              → Remote Setu 0.2.1
-$ rdp-link --id                   → 033 976 933
+$ rdp-link --id                   → 123 456 789
 $ rdp-link --status --json        → peerId, alias, identity path, agent version
 $ rdp-link --status 127.0.0.1:18200 --password testpw
-  Remote Setu ID : 033 976 933
+  Remote Setu ID : 123 456 789
   Alias       : taruns-macbook-pro
   LAN         : 192.168.1.14:18200
   WAN         : 203.0.113.10:18200
@@ -366,7 +366,7 @@ $ rdp-link --connect 127.0.0.1:18200 --password testpw --probe --save-frame /tmp
 $ rdp-link --connect 127.0.0.1:18200 --password testpw --clipboard-set "rdp-link cli" --clipboard-get
   rdp-link cli
 $ rdp-link --share --port 18201 --test-pattern --password sharepw
-  host agent starting — peer id: 033 976 933
+  host agent starting — peer id: 123 456 789
   LAN: http://192.168.1.14:18201/
 $ rdp-link --doctor               → Capture: OK, port free
 $ rdp-link --displays             → 0

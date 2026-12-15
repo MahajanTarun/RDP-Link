@@ -108,13 +108,13 @@ sequenceDiagram
     participant R as Relay
     participant H as Host
 
-    G->>R: GET /resolve?peerId=033976933
-    R-->>G: {"relay":true,"url":"…/t/033976933/","addr":"192.168.1.14:8088"}
+    G->>R: GET /resolve?peerId=123456789
+    R-->>G: {"relay":true,"url":"…/t/123456789/","addr":"192.168.1.14:8088"}
     G->>G: probe addr (LAN, 0.6 s)
     alt LAN reachable
       G->>H: direct HTTP (fast path)
     else WAN
-      G->>R: GET /t/033976933/frame.jpg
+      G->>R: GET /t/123456789/frame.jpg
       R->>H: HTTP request over WS tunnel
       H-->>R: JPEG bytes
       R-->>G: JPEG bytes
