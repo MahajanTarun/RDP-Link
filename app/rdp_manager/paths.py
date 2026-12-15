@@ -58,8 +58,8 @@ def migrate_legacy() -> bool:
     """Copy profiles/secrets/cache from a pre-rename install once.
 
     Returns True when a migration happened. Never overwrites newer state.
-    Passwords in the macOS Keychain need no migration: their service name
-    is unchanged on purpose (see rdp_manager.__init__)."""
+    Keychain passwords are moved separately, on first read, by
+    rdp_manager.secrets.store_get (see LEGACY_SECRET_SERVICES)."""
     global _MIGRATED
     if _MIGRATED:
         return False

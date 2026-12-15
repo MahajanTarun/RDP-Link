@@ -1,7 +1,7 @@
 """Secret storage with zero dependencies.
 
-- macOS: Keychain (generic password), same service id as v3 so existing
-  users' passwords keep working.
+- macOS: Keychain (generic password). Passwords saved by 0.2.1 and earlier
+  sit under an older service name; store_get() moves them across.
 - Linux: `secret-tool` (libsecret) when available; otherwise a 0600 JSON
   file under the config dir (documented plaintext fallback).
 - The fallback is never silent: store_set() returns STORED_FILE when the
@@ -18,7 +18,7 @@ import os
 import subprocess
 import sys
 
-from . import SECRET_SERVICE
+from . import LEGACY_SECRET_SERVICES, SECRET_SERVICE
 from .paths import (ASKPASS_PATH, LEGACY_ASKPASS_PATH, SUPPORT_DIR,
                     ensure_dirs)
 
@@ -176,14 +176,54 @@ def apply_save_choice(account, save, password=None):
     return store_set(account, password)
 
 
+def _keychain_read(service, account):
+    r = _security("find-generic-password", "-s", service, "-a", account, "-w")
+    if r is None or r.returncode != 0:
+        return None
+    out = r.stdout.decode("utf-8", "replace")
+    return out[:-1] if out.endswith("\n") else out
+
+
+def _decode(raw):
+    if raw.startswith(_HEX):
+        try:
+            return bytes.fromhex(raw[len(_HEX):]).decode("utf-8")
+        except (ValueError, UnicodeDecodeError):
+            return None
+    return raw  # legacy v3 item (raw ASCII)
+
+
+def _migrate_legacy_keychain(account):
+    """Move a password saved under an older service name to SECRET_SERVICE.
+
+    Returns the password or None. The old item is removed only after the
+    new one was written, so a failed write loses nothing.
+    """
+    for service in LEGACY_SECRET_SERVICES:
+        raw = _keychain_read(service, account)
+        if raw is None:
+            continue
+        password = _decode(raw)
+        if password is None:
+            continue
+        r = _security_stdin("add-generic-password", "-s", SECRET_SERVICE,
+                            "-a", account, "-w",
+                            _HEX + password.encode("utf-8").hex(), "-U")
+        if r is not None and r.returncode == 0:
+            _security("delete-generic-password", "-s", service, "-a", account)
+        return password
+    return None
+
+
 def store_get(account):
     """Return the password or None."""
     raw = None
     if IS_MAC:
-        r = _security("find-generic-password", "-s", SECRET_SERVICE, "-a", account, "-w")
-        if r is not None and r.returncode == 0:
-            out = r.stdout.decode("utf-8", "replace")
-            raw = out[:-1] if out.endswith("\n") else out
+        raw = _keychain_read(SECRET_SERVICE, account)
+        if raw is None:
+            migrated = _migrate_legacy_keychain(account)
+            if migrated is not None:
+                return migrated
     else:
         r = _secret_tool("lookup", "service", "rdp-link",
                          "username", account)
@@ -193,12 +233,7 @@ def store_get(account):
         raw = _file_read(account)
     if raw is None:
         return None
-    if raw.startswith(_HEX):
-        try:
-            return bytes.fromhex(raw[len(_HEX):]).decode("utf-8")
-        except (ValueError, UnicodeDecodeError):
-            return None
-    return raw  # legacy v3 item (raw ASCII)
+    return _decode(raw)
 
 
 def store_has(account):
@@ -207,7 +242,8 @@ def store_has(account):
 
 def store_delete(account):
     if IS_MAC:
-        _security("delete-generic-password", "-s", SECRET_SERVICE, "-a", account)
+        for service in (SECRET_SERVICE, *LEGACY_SECRET_SERVICES):
+            _security("delete-generic-password", "-s", service, "-a", account)
     else:
         # Without this a deleted profile's password stays in the keyring.
         _secret_tool("clear", "service", "rdp-link", "username", account)

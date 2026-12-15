@@ -18,9 +18,10 @@
 
 ## Passwords
 - macOS: stored in the login **Keychain** under service
-  `io.github.mahajantarun.rdplink.passwords`, keyed by profile ID. This is the
-  pre-rename service name, kept deliberately so passwords survive the
-  "Ubuntu RDP Manager" → "Remote Setu" rename without migration.
+  `io.github.mahajantarun.rdplink.passwords`, keyed by profile ID. Passwords
+  saved by 0.2.1 or earlier under `com.eminentailabs.UbuntuRDPManager` are
+  moved to the new name the first time they are read, and the old item is
+  removed once the new one is written.
 - Linux: stored via `secret-tool` (libsecret) when available; otherwise a
   `0600` JSON file in the config dir (documented plaintext fallback — check
   `docs/INSTALL.md`).

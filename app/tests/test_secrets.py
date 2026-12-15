@@ -163,3 +163,54 @@ def test_deleting_a_missing_secret_writes_nothing(monkeypatch, tmp_path):
                         lambda: (_ for _ in ()).throw(AssertionError("wrote")))
     secrets.store_delete("never-saved")
     assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.skipif(not secrets.IS_MAC, reason="Keychain is macOS-only")
+@pytest.mark.parametrize("stored", ["rawpw123", "hex:" + "pw-é".encode().hex()])
+def test_password_from_older_release_is_moved_across(stored):
+    """0.2.1 saved passwords under another service name; 0.3.1 must find them."""
+    old = secrets.LEGACY_SECRET_SERVICES[0]
+    acct = "zz-test-" + uuid.uuid4().hex[:8]
+    r = secrets._security("add-generic-password", "-s", old, "-a", acct,
+                          "-w", stored, "-U")
+    assert r is not None and r.returncode == 0
+    want = "rawpw123" if stored == "rawpw123" else "pw-é"
+    try:
+        assert secrets.store_get(acct) == want
+        assert secrets._keychain_read(secrets.SECRET_SERVICE, acct).startswith("hex:")
+        assert secrets._keychain_read(old, acct) is None
+        assert secrets.store_get(acct) == want
+    finally:
+        secrets.store_delete(acct)
+    assert secrets.store_has(acct) is False
+
+
+@pytest.mark.skipif(not secrets.IS_MAC, reason="Keychain is macOS-only")
+def test_delete_also_removes_the_older_copy():
+    """Unticking "Save password" must not leave the 0.2.1 copy behind."""
+    old = secrets.LEGACY_SECRET_SERVICES[0]
+    acct = "zz-test-" + uuid.uuid4().hex[:8]
+    secrets._security("add-generic-password", "-s", old, "-a", acct, "-w", "x1", "-U")
+    try:
+        secrets.store_delete(acct)
+        assert secrets._keychain_read(old, acct) is None
+    finally:
+        secrets._security("delete-generic-password", "-s", old, "-a", acct)
+
+
+def test_old_copy_kept_when_moving_fails(monkeypatch):
+    """A failed write to the new name must not delete the old password."""
+    monkeypatch.setattr(secrets, "IS_MAC", True)
+    calls = []
+
+    def fake_security(*a):
+        calls.append(a)
+        if a[0] == "find-generic-password":
+            return _Done(0, b"oldpw\n") if a[2] != secrets.SECRET_SERVICE else _Done(44)
+        return _Done(0)
+
+    monkeypatch.setattr(secrets, "_security", fake_security)
+    monkeypatch.setattr(secrets, "_security_stdin", lambda *a: _Done(1))
+    monkeypatch.setattr(secrets, "_file_read", lambda a: None)
+    assert secrets.store_get("acct") == "oldpw"
+    assert not any(c[0] == "delete-generic-password" for c in calls)
